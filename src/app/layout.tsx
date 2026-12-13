@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "BRIEFSETU — Structured Project Briefs & Verified Talent",
+  title: "BriefSetu — AI Project Briefs & Freelancer Collaboration",
   description:
-    "AI-powered platform connecting agencies and freelancers through structured project briefs, skill assessments, and verified communities.",
+    "Connect clients, agencies, and freelancers with AI-structured project briefs, clear checklists, and zero scope confusion.",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+      <body className="antialiased bg-[#070B14] text-slate-100 font-sans">
         {children}
       </body>
     </html>

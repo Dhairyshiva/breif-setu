@@ -1,42 +1,37 @@
-import React from "react";
+import * as React from "react";
+import { cn } from "@/lib/utils";
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
   size?: "sm" | "md" | "lg";
 }
 
-export function Button({
-  variant = "primary",
-  size = "md",
-  className = "",
-  disabled,
-  children,
-  ...props
-}: ButtonProps) {
-  const base =
-    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-50";
-
-  const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
-    primary: "bg-slate-900 text-white hover:bg-slate-800",
-    secondary: "bg-indigo-600 text-white hover:bg-indigo-700",
-    outline: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50",
-    ghost: "text-slate-700 hover:bg-slate-100",
-    danger: "bg-rose-600 text-white hover:bg-rose-700",
-  };
-
-  const sizes: Record<NonNullable<ButtonProps["size"]>, string> = {
-    sm: "px-3 py-1.5 text-xs",
-    md: "px-4 py-2 text-sm",
-    lg: "px-5 py-2.5 text-base",
-  };
-
-  return (
-    <button
-      className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
-      disabled={disabled}
-      {...props}
-    >
-      {children}
-    </button>
-  );
-}
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant = "primary", size = "md", ...props }, ref) => {
+    const variants = {
+      primary: "bg-[#17375c] text-white hover:bg-[#1d4777] shadow-xs",
+      secondary: "bg-teal-700 text-white hover:bg-teal-600 shadow-xs",
+      outline: "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50",
+      ghost: "text-stone-300 hover:bg-slate-800 hover:text-white",
+      danger: "bg-rose-600 text-white hover:bg-rose-700",
+    };
+    const sizes = {
+      sm: "h-8 px-3 text-xs rounded-md",
+      md: "h-9 px-4 text-sm rounded-lg",
+      lg: "h-11 px-6 text-sm rounded-lg",
+    };
+    return (
+      <button
+        ref={ref}
+        className={cn(
+          "inline-flex items-center justify-center gap-2 font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+          variants[variant],
+          sizes[size],
+          className
+        )}
+        {...props}
+      />
+    );
+  }
+);
+Button.displayName = "Button";
