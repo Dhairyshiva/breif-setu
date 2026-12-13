@@ -1,4 +1,4 @@
-import { generateObject } from "ai";
+import { generateText } from "ai";
 import { z } from "zod";
 import { getLanguageModel } from "@/lib/ai/provider";
 import {
@@ -8,6 +8,14 @@ import {
   type RubricCriterion,
 } from "./schema";
 import { scoreSubmissionDeterministically } from "./scorer";
+
+function extractJsonObject(raw: string): unknown {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) throw new Error("No JSON object found in AI response");
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
 
 const aiQuestionsResponseSchema = z.object({
   questions: z.array(generatedQuestionSchema),
@@ -30,16 +38,16 @@ export async function generateSkillAssessment(
   const llm = getLanguageModel();
   if (llm) {
     try {
-      const { object } = await generateObject({
+      const { text } = await generateText({
         model: llm.model,
-        schema: aiQuestionsResponseSchema,
         system: [
           "You are BRIEFSETU's Skill Assessment Designer.",
+          "Return ONLY valid JSON: { \"questions\": [ { id, type: 'mcq'|'short_answer'|'practical', skill, difficulty: 'beginner'|'intermediate'|'advanced', prompt, options?: string[], correctAnswer?: string, evaluationCriteria, points } ] }.",
           "Generate practical, job-relevant questions/tasks aligned with the agency's requirements and rubric.",
-          "Mix MCQ (with exact correctAnswer) and practical/short_answer tasks with clear evaluationCriteria.",
         ].join("\n"),
         prompt: JSON.stringify(input),
       });
+      const object = aiQuestionsResponseSchema.parse(extractJsonObject(text));
 
       return {
         questions: object.questions.slice(0, input.questionCount),
@@ -129,18 +137,17 @@ export async function evaluateSkillSubmission(params: {
 
   if (llm) {
     try {
-      const { object } = await generateObject({
+      const { text } = await generateText({
         model: llm.model,
-        schema: aiFeedbackResponseSchema,
         system:
-          "Provide constructive, concise feedback on a freelancer assessment submission. Do NOT invent or override the numeric score.",
+          "Return ONLY valid JSON: { \"subjectiveFeedback\": string, \"strengths\": string[], \"improvementAreas\": [{ \"issue\": string, \"howToFix\": string }] }. Do NOT invent or override the numeric score.",
         prompt: JSON.stringify({
           deterministic,
           questions: params.questions.map((q) => ({ id: q.id, skill: q.skill, prompt: q.prompt })),
           answers: params.answers,
         }),
       });
-      qualitative = object;
+      qualitative = aiFeedbackResponseSchema.parse(extractJsonObject(text));
     } catch {
       // Keep deterministic qualitative feedback
     }

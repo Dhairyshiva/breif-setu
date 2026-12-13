@@ -1,17 +1,27 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { createGroq } from "@ai-sdk/groq";
 
 export interface AiProviderStatus {
   configured: boolean;
-  provider: "google" | "anthropic" | "none";
+  provider: "groq" | "google" | "anthropic" | "none";
   modelName: string;
   notice?: string;
 }
 
 export function getAiProviderStatus(): AiProviderStatus {
-  const preferred = (process.env.AI_PROVIDER ?? "google").toLowerCase();
+  const preferred = (process.env.AI_PROVIDER ?? "groq").toLowerCase();
+  const groqKey = process.env.GROQ_API_KEY?.trim();
   const googleKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
   const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
+
+  if ((preferred === "groq" || !preferred) && groqKey) {
+    return {
+      configured: true,
+      provider: "groq",
+      modelName: process.env.AI_MODEL?.trim() || "openai/gpt-oss-120b",
+    };
+  }
 
   if (preferred === "anthropic" && anthropicKey) {
     return {
@@ -29,6 +39,14 @@ export function getAiProviderStatus(): AiProviderStatus {
     };
   }
 
+  if (groqKey) {
+    return {
+      configured: true,
+      provider: "groq",
+      modelName: process.env.AI_MODEL?.trim() || "openai/gpt-oss-120b",
+    };
+  }
+
   if (anthropicKey) {
     return {
       configured: true,
@@ -42,13 +60,20 @@ export function getAiProviderStatus(): AiProviderStatus {
     provider: "none",
     modelName: "deterministic-fallback",
     notice:
-      "AI provider key (GOOGLE_GENERATIVE_AI_API_KEY or ANTHROPIC_API_KEY) is not configured. Running deterministic zero-hallucination extraction.",
+      "AI provider key (GROQ_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or ANTHROPIC_API_KEY) is not configured.",
   };
 }
 
 export function getLanguageModel() {
   const status = getAiProviderStatus();
   if (!status.configured) return null;
+
+  if (status.provider === "groq") {
+    const groq = createGroq({
+      apiKey: process.env.GROQ_API_KEY,
+    });
+    return { model: groq(status.modelName), status };
+  }
 
   if (status.provider === "google") {
     const google = createGoogleGenerativeAI({

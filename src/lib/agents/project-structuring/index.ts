@@ -1,5 +1,4 @@
-import { generateObject } from "ai";
-import { z } from "zod";
+import { generateText } from "ai";
 import { getLanguageModel } from "@/lib/ai/provider";
 import { evaluateBriefCompleteness } from "./completeness";
 import {
@@ -13,6 +12,14 @@ const aiExtractionSchema = structuredBriefV2Schema.omit({
   missingFields: true,
   clarificationQuestions: true,
 });
+
+function extractJsonObject(raw: string): unknown {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) throw new Error("No JSON object found in AI response");
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
 
 function deterministicExtract(rawInstructions: string): StructuredBriefV2 {
   const text = rawInstructions.trim();
@@ -153,18 +160,22 @@ export async function structureProjectBrief(rawInstructions: string, categoryHin
   }
 
   try {
-    const { object } = await generateObject({
+    const { text } = await generateText({
       model: llm.model,
-      schema: aiExtractionSchema,
       system: [
         "You are BRIEFSETU's zero-hallucination Project Structuring Agent.",
-        "Extract ONLY facts explicitly stated in rawInstructions.",
-        "For every confirmed field, copy the exact substring into sourceQuote.",
-        "NEVER convert relative dates ('soon', 'ASAP', 'Friday', 'next week') into calendar dates; mark status='unclear', value=null, and explain in unclearReason.",
-        "NEVER invent budgets, revision counts, dimensions, deliverables, or software requirements. Mark missing fields as status='missing' and value=null.",
+        "Return ONLY valid JSON matching the exact 15-field structure: projectTitle, objective, projectDescription, scopeOfWork, deliverables, requiredSkills, assetsAndResources, references, deadline, budget, technicalRequirements, softwareOrTools, revisionPolicy, communicationRequirements, acceptanceCriteria.",
+        "Each field must be an object: { value, status: 'confirmed'|'unclear'|'missing'|'not_applicable', sourceQuote: string|null, unclearReason: string|null }.",
+        "budget.value must be { amount: number|null, currency: string|null, pricingModel: 'fixed'|'hourly'|'milestone'|'unspecified' }.",
+        "array fields (scopeOfWork, deliverables, requiredSkills, references, softwareOrTools, acceptanceCriteria) must have value as string[] or null.",
+        "Extract ONLY facts explicitly stated in rawInstructions. Copy exact substrings into sourceQuote.",
+        "NEVER convert relative dates ('soon', 'ASAP', 'Friday', 'next week') into calendar dates; mark status='unclear', value=null.",
+        "NEVER invent budgets, revision counts, dimensions, or deliverables. Mark missing fields as status='missing' and value=null.",
       ].join("\n"),
       prompt: `Category hint: ${categoryHint ?? "general"}\n\nRaw agency instructions:\n${rawInstructions}`,
     });
+
+    const object = aiExtractionSchema.parse(extractJsonObject(text));
 
     const partial: StructuredBriefV2 = {
       ...object,
