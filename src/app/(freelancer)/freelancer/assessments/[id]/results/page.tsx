@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { Award, CheckCircle2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { LoadingState } from "@/components/shared/StatusState";
@@ -12,13 +13,54 @@ import { api } from "@/lib/api";
 import type { AssessmentResult } from "@/types";
 
 export default function FreelancerAssessmentResultsPage() {
+  const params = useParams<{ id: string }>();
+  const assessmentId = params?.id || "asm-1";
   const [results, setResults] = useState<AssessmentResult[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.getAssessmentResults().then(setResults);
-  }, []);
+    let active = true;
+    async function load() {
+      if (assessmentId !== "asm-1") {
+        const res = await fetch(`/api/assessments/${assessmentId}/results`, {
+          credentials: "include",
+          cache: "no-store",
+        }).catch(() => null);
+        if (res && res.ok) {
+          const json = await res.json();
+          const rows = json?.data ?? [];
+          if (active && rows.length > 0) {
+            setResults(
+              rows.map((r: any) => ({
+                id: r.id,
+                assessmentId: r.assessment_id,
+                assessmentTitle: "Skill Assessment",
+                candidateName: "You",
+                score: Number(r.score),
+                percentile: Number(r.score),
+                status: r.passed ? "passed" : "review",
+                feedback: r.feedback?.summary || "Evaluated against rubric.",
+                completedAt: (r.evaluated_at || "").slice(0, 10),
+              }))
+            );
+            setLoading(false);
+            return;
+          }
+        }
+      }
+      const fallback = await api.getAssessmentResults();
+      if (active) {
+        setResults(fallback);
+        setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [assessmentId]);
 
-  if (results.length === 0) {
+  if (loading || results.length === 0) {
     return (
       <AppShell role="freelancer" title="Assessment Results">
         <LoadingState rows={2} />
@@ -43,8 +85,8 @@ export default function FreelancerAssessmentResultsPage() {
         <Card>
           <CardContent className="p-6 flex items-center justify-between">
             <div>
-              <Badge variant="success" className="mb-2">
-                <CheckCircle2 className="h-3 w-3" /> Passed • Top {100 - res.percentile}%
+              <Badge variant={res.status === "passed" ? "success" : "warning"} className="mb-2">
+                <CheckCircle2 className="h-3 w-3" /> {res.status === "passed" ? "Passed" : "Under Review"} • Score {res.score}%
               </Badge>
               <h2 className="text-3xl font-semibold text-slate-900">{res.score}%</h2>
               <p className="mt-1 text-xs text-slate-500">Completed on {res.completedAt}</p>
@@ -57,7 +99,7 @@ export default function FreelancerAssessmentResultsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Reviewer & AI Feedback</CardTitle>
+            <CardTitle>Reviewer &amp; AI Feedback</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm text-slate-600 leading-relaxed">{res.feedback}</p>

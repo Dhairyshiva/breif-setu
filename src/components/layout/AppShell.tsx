@@ -34,16 +34,21 @@ interface NavItem {
 const FREELANCER_NAV: NavItem[] = [
   { label: "Dashboard", href: "/freelancer/dashboard", icon: LayoutDashboard },
   { label: "My Profile & Skills", href: "/freelancer/profile", icon: User },
+  { label: "Skill Assessments", href: "/freelancer/assessments/asm-1", icon: Award },
   { label: "Find Clients", href: "/freelancer/discover", icon: Compass },
   { label: "Project & AI Brief", href: "/freelancer/projects/proj-1", icon: FolderKanban },
+  { label: "Assignments", href: "/freelancer/projects/proj-1/tasks", icon: CheckSquare },
   { label: "Messages", href: "/freelancer/messages", icon: MessageSquare },
 ];
 
 const AGENCY_NAV: NavItem[] = [
-  { label: "Find Freelancers", href: "/agency/discover", icon: Users },
   { label: "Dashboard", href: "/agency/dashboard", icon: LayoutDashboard },
+  { label: "Agency Profile", href: "/agency/profile", icon: Building2 },
+  { label: "Find Freelancers", href: "/agency/discover", icon: Users },
+  { label: "Assignments", href: "/agency/freelancers", icon: Briefcase },
   { label: "Create Project", href: "/agency/projects/new", icon: PlusCircle },
   { label: "AI Brief Editor", href: "/agency/projects/proj-1/brief", icon: Sparkles },
+  { label: "Communities", href: "/agency/communities", icon: FileText },
   { label: "Missing Info Alerts", href: "/agency/notifications", icon: Bell },
   { label: "Messages", href: "/agency/messages", icon: MessageSquare },
 ];

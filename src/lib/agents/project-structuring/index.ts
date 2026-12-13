@@ -13,12 +13,67 @@ const aiExtractionSchema = structuredBriefV2Schema.omit({
   clarificationQuestions: true,
 });
 
-function extractJsonObject(raw: string): unknown {
+function extractJsonObject(raw: string): Record<string, any> {
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
   if (start === -1 || end === -1) throw new Error("No JSON object found in AI response");
   return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+function normalizeField(raw: any, isArray = false) {
+  const validStatuses = new Set(["confirmed", "unclear", "missing", "not_applicable"]);
+  const statusRaw = String(raw?.status ?? "missing").toLowerCase();
+  const status = validStatuses.has(statusRaw) ? statusRaw : "missing";
+  let value = raw?.value ?? null;
+  if (isArray && value !== null && !Array.isArray(value)) {
+    value = typeof value === "string" ? [value] : null;
+  }
+  return {
+    value,
+    status,
+    sourceQuote: raw?.sourceQuote ?? null,
+    unclearReason: raw?.unclearReason ?? null,
+  };
+}
+
+function normalizeLlmBriefPayload(raw: Record<string, any>) {
+  const bVal = raw?.budget?.value;
+  return {
+    projectTitle: normalizeField(raw.projectTitle),
+    objective: normalizeField(raw.objective),
+    projectDescription: normalizeField(raw.projectDescription),
+    scopeOfWork: normalizeField(raw.scopeOfWork, true),
+    deliverables: normalizeField(raw.deliverables, true),
+    requiredSkills: normalizeField(raw.requiredSkills, true),
+    assetsAndResources: normalizeField(raw.assetsAndResources),
+    references: normalizeField(raw.references, true),
+    deadline: normalizeField(raw.deadline),
+    budget: {
+      ...normalizeField(raw.budget),
+      value: {
+        amount: typeof bVal?.amount === "number" ? bVal.amount : null,
+        currency: typeof bVal?.currency === "string" ? bVal.currency : null,
+        pricingModel: ["fixed", "hourly", "milestone", "unspecified"].includes(bVal?.pricingModel)
+          ? bVal.pricingModel
+          : "unspecified",
+      },
+    },
+    technicalRequirements: normalizeField(raw.technicalRequirements),
+    softwareOrTools: normalizeField(raw.softwareOrTools, true),
+    revisionPolicy: normalizeField(raw.revisionPolicy),
+    communicationRequirements: normalizeField(raw.communicationRequirements),
+    acceptanceCriteria: normalizeField(raw.acceptanceCriteria, true),
+    aiInsights: raw.aiInsights
+      ? {
+          requirementAnalysis: String(raw.aiInsights.requirementAnalysis ?? ""),
+          riskIdentification: Array.isArray(raw.aiInsights.riskIdentification) ? raw.aiInsights.riskIdentification.map(String) : [],
+          freelancerSkillMatching: Array.isArray(raw.aiInsights.freelancerSkillMatching) ? raw.aiInsights.freelancerSkillMatching.map(String) : [],
+          assignmentSuggestions: Array.isArray(raw.aiInsights.assignmentSuggestions) ? raw.aiInsights.assignmentSuggestions.map(String) : [],
+          actionableRecommendations: Array.isArray(raw.aiInsights.actionableRecommendations) ? raw.aiInsights.actionableRecommendations.map(String) : [],
+        }
+      : undefined,
+  };
 }
 
 function deterministicExtract(rawInstructions: string): StructuredBriefV2 {
@@ -200,7 +255,7 @@ export async function structureProjectBrief(rawInstructions: string, categoryHin
       prompt: `Category hint: ${categoryHint ?? "general"}\n\nRaw agency instructions:\n${rawInstructions}`,
     });
 
-    const object = aiExtractionSchema.parse(extractJsonObject(text));
+    const object = aiExtractionSchema.parse(normalizeLlmBriefPayload(extractJsonObject(text)));
 
     const partial: StructuredBriefV2 = {
       ...object,

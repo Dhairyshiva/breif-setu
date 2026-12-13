@@ -9,18 +9,20 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-
-const STATUS_OPTIONS = [
-  { value: "todo", label: "Pending", variant: "default" as const },
-  { value: "in_progress", label: "In Progress", variant: "blue" as const },
-  { value: "review", label: "Under Review", variant: "warning" as const },
-  { value: "done", label: "Completed", variant: "success" as const },
-];
+import {
+  WORKFLOW_STATUS_META,
+  stripStagePrefix,
+  toDbTaskUpdate,
+  toWorkflowStatus,
+  type WorkflowStatus,
+} from "@/lib/tasks/status";
 
 export default function FreelancerTaskChecklistPage() {
   const params = useParams<{ id: string }>();
   const projectId = params?.id || "proj-1";
-  const [tasks, setTasks] = useState<Array<{ id: string; title: string; assignee: string; dueDate: string; status: string; priority: string }>>([]);
+  const [tasks, setTasks] = useState<
+    Array<{ id: string; title: string; description: string; assignee: string; dueDate: string; workflowStatus: WorkflowStatus; priority: string }>
+  >([]);
   const [projectTitle, setProjectTitle] = useState("Project Assignments");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,9 +40,10 @@ export default function FreelancerTaskChecklistPage() {
             rows.map((t: any) => ({
               id: t.id,
               title: t.title,
+              description: stripStagePrefix(t.description),
               assignee: "Assigned to you",
               dueDate: t.due_date ? String(t.due_date).slice(0, 10) : "TBD",
-              status: t.status || "todo",
+              workflowStatus: toWorkflowStatus(t),
               priority: t.priority || "medium",
             }))
           );
@@ -54,9 +57,10 @@ export default function FreelancerTaskChecklistPage() {
         p.tasks.map((t) => ({
           id: t.id,
           title: t.title,
+          description: "",
           assignee: t.assignee,
           dueDate: t.dueDate,
-          status: t.completed ? "done" : "todo",
+          workflowStatus: t.completed ? "completed" : "assigned",
           priority: t.priority,
         }))
       );
@@ -71,14 +75,18 @@ export default function FreelancerTaskChecklistPage() {
     loadTasks();
   }, [loadTasks]);
 
-  const updateStatus = async (id: string, status: string) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+  const updateStatus = async (taskId: string, nextStatus: WorkflowStatus) => {
+    const target = tasks.find((t) => t.id === taskId);
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, workflowStatus: nextStatus } : t))
+    );
     if (projectId !== "proj-1") {
-      await fetch(`/api/tasks/${id}`, {
+      const dbUpdate = toDbTaskUpdate(nextStatus, target?.description);
+      await fetch(`/api/tasks/${taskId}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify(dbUpdate),
       }).catch(() => null);
     }
   };
@@ -105,22 +113,25 @@ export default function FreelancerTaskChecklistPage() {
               <p className="p-6 text-center text-sm text-slate-500">No assignments yet for this project.</p>
             ) : (
               tasks.map((task) => {
-                const st = STATUS_OPTIONS.find((s) => s.value === task.status) ?? STATUS_OPTIONS[0];
+                const st = WORKFLOW_STATUS_META[task.workflowStatus];
                 return (
                   <div
                     key={task.id}
                     className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
                   >
                     <div className="flex items-center gap-3">
-                      {task.status === "done" ? (
+                      {task.workflowStatus === "completed" ? (
                         <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
                       ) : (
                         <Circle className="h-5 w-5 text-slate-400 shrink-0" />
                       )}
                       <div>
-                        <p className={`text-sm font-medium ${task.status === "done" ? "line-through text-slate-400" : "text-slate-900"}`}>
+                        <p className={`text-sm font-medium ${task.workflowStatus === "completed" ? "line-through text-slate-400" : "text-slate-900"}`}>
                           {task.title}
                         </p>
+                        {task.description && (
+                          <p className="text-xs text-slate-500 mt-0.5">{task.description}</p>
+                        )}
                         <p className="text-xs text-slate-500">{task.assignee} • Due {task.dueDate}</p>
                       </div>
                     </div>
@@ -128,14 +139,14 @@ export default function FreelancerTaskChecklistPage() {
                       <Badge variant={task.priority === "high" ? "warning" : "default"}>
                         {task.priority}
                       </Badge>
-                      <Badge variant={st.variant}>{st.label}</Badge>
+                      <Badge variant={st.variant === "danger" ? "warning" : st.variant}>{st.label}</Badge>
                       <select
-                        value={task.status}
-                        onChange={(e) => updateStatus(task.id, e.target.value)}
+                        value={task.workflowStatus}
+                        onChange={(e) => updateStatus(task.id, e.target.value as WorkflowStatus)}
                         className="rounded border border-slate-200 px-2 py-1 text-xs"
                       >
-                        {STATUS_OPTIONS.map((o) => (
-                          <option key={o.value} value={o.value}>{o.label}</option>
+                        {Object.entries(WORKFLOW_STATUS_META).map(([k, v]) => (
+                          <option key={k} value={k}>{v.label}</option>
                         ))}
                       </select>
                     </div>
