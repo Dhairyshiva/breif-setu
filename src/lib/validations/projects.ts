@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { structuredBriefV2Schema } from "@/lib/agents/project-structuring/schema";
 
 export const deliverableSchema = z.object({
   title: z.string().min(1),
@@ -54,7 +55,7 @@ export const assignProjectSchema = z.object({
 
 export const upsertBriefSchema = z.object({
   rawPrompt: z.string().default(""),
-  structuredData: structuredBriefDataSchema,
+  structuredData: z.union([structuredBriefV2Schema, structuredBriefDataSchema]),
   aiModel: z.string().max(100).nullable().optional(),
 });
 

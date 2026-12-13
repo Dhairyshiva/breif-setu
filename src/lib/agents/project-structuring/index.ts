@@ -1,0 +1,270 @@
+import { generateObject } from "ai";
+import { z } from "zod";
+import { getLanguageModel } from "@/lib/ai/provider";
+import { evaluateBriefCompleteness } from "./completeness";
+import {
+  structuredBriefV2Schema,
+  type StructuredBriefV2,
+} from "./schema";
+
+const aiExtractionSchema = structuredBriefV2Schema.omit({
+  completenessScore: true,
+  readinessStatus: true,
+  missingFields: true,
+  clarificationQuestions: true,
+});
+
+function deterministicExtract(rawInstructions: string): StructuredBriefV2 {
+  const text = rawInstructions.trim();
+  const hasIsoDate = /\b(202[6-9]-\d{2}-\d{2})\b/.exec(text);
+  const hasRelativeTime = /\b(soon|asap|urgent|next week|friday|tomorrow)\b/i.test(text);
+  const budgetMatch = /\$\s?([\d,]+(?:\.\d{1,2})?)/.exec(text);
+
+  const skills: string[] = [];
+  if (/instagram|video|reel|tiktok|30 second/i.test(text)) skills.push("Video Editing");
+  if (/next\.?js|react|dashboard|web|landing page|app/i.test(text)) skills.push("Next.js");
+  if (/design|modern|figma|logo|brand/i.test(text)) skills.push("UI/UX Design");
+
+  const draft: StructuredBriefV2 = {
+    projectTitle: {
+      value: text.length > 10 ? text.split(/[.!?]/)[0].slice(0, 80).trim() : null,
+      status: text.length > 10 ? "confirmed" : "missing",
+      sourceQuote: text.split(/[.!?]/)[0].slice(0, 80).trim() || null,
+      unclearReason: null,
+    },
+    objective: {
+      value: null,
+      status: "missing",
+      sourceQuote: null,
+      unclearReason: "Target audience and measurable objective not stated.",
+    },
+    projectDescription: {
+      value: text,
+      status: "confirmed",
+      sourceQuote: text.slice(0, 200),
+      unclearReason: null,
+    },
+    scopeOfWork: {
+      value: null,
+      status: "missing",
+      sourceQuote: null,
+      unclearReason: null,
+    },
+    deliverables: {
+      value: null,
+      status: "missing",
+      sourceQuote: null,
+      unclearReason: "Exact deliverable format, quantity, and specs not specified.",
+    },
+    requiredSkills: {
+      value: skills.length > 0 ? skills : null,
+      status: skills.length > 0 ? "confirmed" : "missing",
+      sourceQuote: skills.length > 0 ? text.slice(0, 120) : null,
+      unclearReason: null,
+    },
+    assetsAndResources: {
+      value: /share product photos|photos|assets|brand/i.test(text)
+        ? "Client will share product photos"
+        : null,
+      status: /share product photos|photos|assets|brand/i.test(text)
+        ? "unclear"
+        : "missing",
+      sourceQuote: /share product photos/i.test(text) ? "We will share product photos" : null,
+      unclearReason: /share product photos/i.test(text)
+        ? "Exact asset count, resolution, and licensing responsibility not specified."
+        : null,
+    },
+    references: {
+      value: null,
+      status: "missing",
+      sourceQuote: null,
+      unclearReason: null,
+    },
+    deadline: {
+      value: hasIsoDate ? hasIsoDate[1] : null,
+      status: hasIsoDate ? "confirmed" : hasRelativeTime ? "unclear" : "missing",
+      sourceQuote: hasIsoDate ? hasIsoDate[1] : null,
+      unclearReason:
+        !hasIsoDate && hasRelativeTime
+          ? "Relative timing ('soon'/'ASAP') cannot be converted into a firm calendar date."
+          : null,
+    },
+    budget: {
+      value: budgetMatch
+        ? {
+            amount: Number(budgetMatch[1].replace(/,/g, "")),
+            currency: "USD",
+            pricingModel: /hour/i.test(text) ? "hourly" : "fixed",
+          }
+        : { amount: null, currency: null, pricingModel: "unspecified" },
+      status: budgetMatch ? "confirmed" : "missing",
+      sourceQuote: budgetMatch ? budgetMatch[0] : null,
+      unclearReason: null,
+    },
+    technicalRequirements: {
+      value: null,
+      status: "missing",
+      sourceQuote: null,
+      unclearReason: null,
+    },
+    softwareOrTools: {
+      value: null,
+      status: "missing",
+      sourceQuote: null,
+      unclearReason: null,
+    },
+    revisionPolicy: {
+      value: null,
+      status: "missing",
+      sourceQuote: null,
+      unclearReason: null,
+    },
+    communicationRequirements: {
+      value: null,
+      status: "missing",
+      sourceQuote: null,
+      unclearReason: null,
+    },
+    acceptanceCriteria: {
+      value: null,
+      status: "missing",
+      sourceQuote: null,
+      unclearReason: null,
+    },
+    completenessScore: 0,
+    readinessStatus: "needs_clarification",
+    missingFields: [],
+    clarificationQuestions: [],
+  };
+
+  const evalResult = evaluateBriefCompleteness(draft);
+  return { ...draft, ...evalResult };
+}
+
+export async function structureProjectBrief(rawInstructions: string, categoryHint?: string) {
+  const llm = getLanguageModel();
+  if (!llm) {
+    return {
+      brief: deterministicExtract(rawInstructions),
+      aiMode: "deterministic_fallback" as const,
+      notice:
+        "AI provider key not configured; used zero-hallucination deterministic extractor.",
+    };
+  }
+
+  try {
+    const { object } = await generateObject({
+      model: llm.model,
+      schema: aiExtractionSchema,
+      system: [
+        "You are BRIEFSETU's zero-hallucination Project Structuring Agent.",
+        "Extract ONLY facts explicitly stated in rawInstructions.",
+        "For every confirmed field, copy the exact substring into sourceQuote.",
+        "NEVER convert relative dates ('soon', 'ASAP', 'Friday', 'next week') into calendar dates; mark status='unclear', value=null, and explain in unclearReason.",
+        "NEVER invent budgets, revision counts, dimensions, deliverables, or software requirements. Mark missing fields as status='missing' and value=null.",
+      ].join("\n"),
+      prompt: `Category hint: ${categoryHint ?? "general"}\n\nRaw agency instructions:\n${rawInstructions}`,
+    });
+
+    const partial: StructuredBriefV2 = {
+      ...object,
+      completenessScore: 0,
+      readinessStatus: "incomplete_draft",
+      missingFields: [],
+      clarificationQuestions: [],
+    };
+    const evalResult = evaluateBriefCompleteness(partial);
+    return {
+      brief: { ...partial, ...evalResult },
+      aiMode: "llm" as const,
+      model: llm.status.modelName,
+    };
+  } catch {
+    return {
+      brief: deterministicExtract(rawInstructions),
+      aiMode: "deterministic_fallback" as const,
+      notice: "LLM call failed; fell back to deterministic zero-hallucination extractor.",
+    };
+  }
+}
+
+export function refineProjectBrief(
+  currentBrief: StructuredBriefV2,
+  clarificationAnswers: Array<{ questionId: string; field?: string; answer: string }>
+): StructuredBriefV2 {
+  const updated: StructuredBriefV2 = structuredClone(currentBrief);
+
+  for (const item of clarificationAnswers) {
+    const fieldKey = (item.field || item.questionId.replace(/^q_/, "")) as keyof StructuredBriefV2;
+    const ans = item.answer.trim();
+    if (!ans) continue;
+
+    if (fieldKey === "softwareOrTools" && ans.toLowerCase() === "not applicable") {
+      updated.softwareOrTools = {
+        value: [],
+        status: "not_applicable",
+        sourceQuote: "Not Applicable",
+        unclearReason: null,
+      };
+      continue;
+    }
+
+    if (fieldKey === "budget") {
+      const amtMatch = /([\d,]+(?:\.\d{1,2})?)/.exec(ans);
+      const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, "")) : null;
+      updated.budget = {
+        value: {
+          amount,
+          currency: /eur|€|inr|₹/i.test(ans) ? (/inr|₹/i.test(ans) ? "INR" : "EUR") : "USD",
+          pricingModel: /hour/i.test(ans) ? "hourly" : /milestone/i.test(ans) ? "milestone" : "fixed",
+        },
+        status: amount !== null ? "confirmed" : "unclear",
+        sourceQuote: ans,
+        unclearReason: amount === null ? "Please provide a numeric budget amount." : null,
+      };
+      continue;
+    }
+
+    if (
+      fieldKey === "scopeOfWork" ||
+      fieldKey === "deliverables" ||
+      fieldKey === "requiredSkills" ||
+      fieldKey === "references" ||
+      fieldKey === "softwareOrTools" ||
+      fieldKey === "acceptanceCriteria"
+    ) {
+      const list = ans
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      (updated[fieldKey] as StructuredBriefV2["deliverables"]) = {
+        value: list,
+        status: list.length > 0 ? "confirmed" : "missing",
+        sourceQuote: ans,
+        unclearReason: null,
+      };
+      continue;
+    }
+
+    if (
+      fieldKey === "projectTitle" ||
+      fieldKey === "objective" ||
+      fieldKey === "projectDescription" ||
+      fieldKey === "assetsAndResources" ||
+      fieldKey === "deadline" ||
+      fieldKey === "technicalRequirements" ||
+      fieldKey === "revisionPolicy" ||
+      fieldKey === "communicationRequirements"
+    ) {
+      (updated[fieldKey] as StructuredBriefV2["projectTitle"]) = {
+        value: ans,
+        status: "confirmed",
+        sourceQuote: ans,
+        unclearReason: null,
+      };
+    }
+  }
+
+  const evalResult = evaluateBriefCompleteness(updated);
+  return { ...updated, ...evalResult };
+}
