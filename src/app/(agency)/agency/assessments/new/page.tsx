@@ -11,12 +11,53 @@ import { Input, Textarea } from "@/components/ui/input";
 export default function CreateAssessmentPage() {
   const router = useRouter();
   const [title, setTitle] = useState("");
+  const [prompt, setPrompt] = useState("");
   const [created, setCreated] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCreated(true);
-    setTimeout(() => router.push("/agency/assessments/asm-1/results"), 600);
+    setLoading(true);
+    try {
+      const genRes = await fetch("/api/ai/assessment/generate", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          agencyRequirements: prompt,
+          requiredSkills: [title || "General"],
+          desiredSkillLevel: "intermediate",
+          passingThreshold: 75,
+          questionCount: 3,
+          rubric: [{ criterion: title || "Core Skill", weight: 100, description: prompt }],
+        }),
+      });
+      const genJson = await genRes.json();
+      const questions = genJson?.data?.questions ?? [
+        { id: "q1", type: "short_answer", prompt, points: 100 },
+      ];
+
+      const saveRes = await fetch("/api/assessments", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          description: prompt,
+          skillTags: [title || "General"],
+          difficulty: "intermediate",
+          passingScore: 75,
+          questions,
+          isPublished: true,
+        }),
+      });
+      const saveJson = await saveRes.json();
+      const assessmentId = saveJson?.data?.id ?? "asm-1";
+      setCreated(true);
+      setTimeout(() => router.push(`/agency/assessments/${assessmentId}/results`), 600);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -38,9 +79,16 @@ export default function CreateAssessmentPage() {
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">Sample Question Prompt</label>
-                <Textarea placeholder="Describe an architectural scenario..." required />
+                <Textarea
+                  placeholder="Describe an architectural scenario..."
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  required
+                />
               </div>
-              <Button type="submit">Publish Assessment</Button>
+              <Button type="submit" disabled={loading}>
+                {loading ? "Generating & Publishing..." : "Publish Assessment"}
+              </Button>
             </form>
           </CardContent>
         </Card>

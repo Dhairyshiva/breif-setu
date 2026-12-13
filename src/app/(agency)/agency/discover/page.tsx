@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Briefcase, CheckCircle2, Clock, MapPin, Search, Star } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { EmptyState, SuccessBanner } from "@/components/shared/StatusState";
@@ -206,8 +206,92 @@ export default function AgencyDiscoverFreelancersPage() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [invited, setInvited] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [talentList, setTalentList] = useState<Array<(typeof TALENT)[number] & { isReal?: boolean }>>(TALENT);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
-  const filtered = TALENT.filter((t) => {
+  useEffect(() => {
+    fetch("/api/freelancers", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const rows = json?.data;
+        if (Array.isArray(rows) && rows.length > 0) {
+          const realMapped = rows.map((f: any) => ({
+            id: f.user_id,
+            isReal: true,
+            name: f.users?.full_name || f.users?.email || "Freelancer",
+            role: f.headline || "Verified Freelancer",
+            category: "All",
+            location: "Remote",
+            rate: f.hourly_rate ? `$${f.hourly_rate}/hr` : "TBD",
+            experience: `${f.experience_years ?? 1}+ yrs`,
+            completedProjects: 0,
+            availability: f.availability_status || "Available now",
+            score: 95,
+            bio: f.bio || "Registered BriefSetu freelancer.",
+            portfolio: f.portfolio_url ? [f.portfolio_url] : ["Portfolio on file"],
+            skills: Array.isArray(f.skills) && f.skills.length > 0 ? f.skills : ["General"],
+          }));
+          setTalentList([...realMapped, ...TALENT]);
+        }
+      })
+      .catch(() => null);
+
+    fetch("/api/projects", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const rows = json?.data;
+        if (Array.isArray(rows) && rows.length > 0) {
+          setActiveProjectId(rows[0].id);
+        }
+      })
+      .catch(() => null);
+  }, []);
+
+  const handleInvite = async (t: (typeof TALENT)[number] & { isReal?: boolean }) => {
+    setInviteError(null);
+    try {
+      let projectId = activeProjectId;
+      if (!projectId) {
+        const pRes = await fetch("/api/projects", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: `Collaboration with ${t.name}`, status: "open" }),
+        });
+        if (pRes.ok) {
+          const pJson = await pRes.json();
+          projectId = pJson?.data?.id ?? null;
+          if (projectId) setActiveProjectId(projectId);
+        } else if (pRes.status === 401 || pRes.status === 403) {
+          setInviteError("Please sign in as an Agency to send real project invitations.");
+          return;
+        }
+      }
+
+      if (projectId && t.isReal) {
+        await fetch(`/api/projects/${projectId}/assign`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ freelancerId: t.id }),
+        });
+      }
+      if (projectId) {
+        await fetch(`/api/projects/${projectId}/messages`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: `Project invitation sent to ${t.name} (${t.role}).` }),
+        });
+      }
+      setInvited(t.name);
+    } catch {
+      setInviteError(`Failed to send invitation to ${t.name}.`);
+    }
+  };
+
+  const filtered = talentList.filter((t) => {
     const matchesCategory = selectedCategory === "All" || t.category === selectedCategory;
     const matchesQuery =
       t.name.toLowerCase().includes(query.toLowerCase()) ||
@@ -224,6 +308,11 @@ export default function AgencyDiscoverFreelancersPage() {
     >
       <div className="space-y-6">
         {invited && <SuccessBanner message={`Project invitation sent to ${invited}.`} />}
+        {inviteError && (
+          <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            {inviteError}
+          </p>
+        )}
 
         {/* Category Selector & Search */}
         <div className="space-y-3">
@@ -339,7 +428,7 @@ export default function AgencyDiscoverFreelancersPage() {
                     <Button
                       size="sm"
                       className="bg-indigo-600 hover:bg-indigo-700"
-                      onClick={() => setInvited(t.name)}
+                      onClick={() => handleInvite(t)}
                     >
                       Invite to Project
                     </Button>
