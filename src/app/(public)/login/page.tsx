@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { clearDemoSession, setDemoSession } from "@/lib/demo/store";
 import type { UserRole } from "@/types";
 
 export default function LoginPage() {
@@ -32,6 +33,7 @@ export default function LoginPage() {
         setError(json?.error?.message ?? "Invalid email or password.");
         return;
       }
+      clearDemoSession();
       const userRole = json?.data?.user?.role ?? role;
       router.push(userRole === "freelancer" ? "/freelancer/dashboard" : "/agency/dashboard");
       router.refresh();
@@ -94,6 +96,36 @@ export default function LoginPage() {
               Create one
             </Link>
           </p>
+
+          <div className="mt-6 border-t border-slate-200 pt-5 space-y-2.5">
+            <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Explore Demo (No real email or info required)
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setDemoSession("agency");
+                  router.push("/agency/dashboard");
+                }}
+              >
+                Demo Agency
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setDemoSession("freelancer");
+                  router.push("/freelancer/dashboard");
+                }}
+              >
+                Demo Freelancer
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
     </div>

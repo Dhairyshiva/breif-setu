@@ -1,8 +1,8 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
   Bell,
@@ -24,6 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { clearDemoSession, getDemoRole, loadDemoState, resetDemoState, setDemoSession, type DemoRole } from "@/lib/demo/store";
 
 interface NavItem {
   label: string;
@@ -100,8 +101,36 @@ export function AppShell({
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [demoRole, setDemoRole] = useState<DemoRole | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const navItems = role === "freelancer" ? FREELANCER_NAV : AGENCY_NAV;
+
+  useEffect(() => {
+    const activeDemo = getDemoRole();
+    setDemoRole(activeDemo);
+    if (activeDemo) {
+      const ds = loadDemoState();
+      setUnreadCount(ds.notifications.filter((n) => !n.read).length);
+      return;
+    }
+    fetch("/api/notifications", { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (typeof j?.data?.unreadCount === "number") {
+          setUnreadCount(j.data.unreadCount);
+        }
+      })
+      .catch(() => null);
+  }, []);
+
+  const handleSignOut = async () => {
+    clearDemoSession();
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    router.push("/login");
+    router.refresh();
+  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-[#0b1322] px-3 py-6">
@@ -133,12 +162,13 @@ export function AppShell({
           <span>Switch to {role === "freelancer" ? "Client / Agency" : "Freelancer"}</span>
           <span className="text-cyan-300">→</span>
         </Link>
-        <Link
-          href="/login"
-          className="block px-3 py-1.5 text-[11px] text-slate-500 hover:text-white"
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="block w-full text-left px-3 py-1.5 text-[11px] text-slate-400 hover:text-white cursor-pointer"
         >
-          Sign out
-        </Link>
+          {demoRole ? "Exit Demo" : "Sign out"}
+        </button>
       </div>
     </div>
   );
@@ -187,10 +217,52 @@ export function AppShell({
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              <Link
+                href={role === "agency" ? "/agency/notifications" : "/freelancer/dashboard"}
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-[#111d31] text-slate-200 hover:bg-slate-800"
+                title="Notifications"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </Link>
               <ThemeToggle className="px-2 sm:px-3" />
               {actions}
             </div>
           </div>
+          {demoRole && (
+            <div className="border-t border-amber-500/30 bg-amber-500/15 px-4 py-2 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong>Demo Mode ({demoRole.toUpperCase()})</strong> — Isolated sample data. Production records are not modified.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next: DemoRole = demoRole === "agency" ? "freelancer" : "agency";
+                    setDemoSession(next);
+                    router.push(next === "agency" ? "/agency/dashboard" : "/freelancer/dashboard");
+                  }}
+                  className="rounded border border-amber-400/40 px-2 py-0.5 font-medium hover:bg-amber-500/20 cursor-pointer"
+                >
+                  Switch to Demo {demoRole === "agency" ? "Freelancer" : "Agency"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetDemoState();
+                    window.location.reload();
+                  }}
+                  className="rounded border border-amber-400/40 px-2 py-0.5 font-medium hover:bg-amber-500/20 cursor-pointer"
+                >
+                  Reset Demo Data
+                </button>
+              </div>
+            </div>
+          )}
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 lg:px-10 lg:py-9 animate-fade-up">

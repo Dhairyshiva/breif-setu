@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, MapPin, Plus, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { LoadingState, SuccessBanner } from "@/components/shared/StatusState";
+import { LoadingState, ErrorState, SuccessBanner } from "@/components/shared/StatusState";
+import { getDemoRole, loadDemoState, saveDemoState } from "@/lib/demo/store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,9 @@ import type { FreelancerProfile } from "@/types";
 export default function FreelancerProfilePage() {
   const [profile, setProfile] = useState<FreelancerProfile | null>(null);
   const [newSkill, setNewSkill] = useState("");
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api.getFreelancerProfile().then(setProfile);
@@ -27,6 +30,60 @@ export default function FreelancerProfilePage() {
       </AppShell>
     );
   }
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaved(false);
+    setError(null);
+    try {
+      const availMap: Record<string, "available" | "busy" | "unavailable"> = {
+        available: "available",
+        limited: "busy",
+        booked: "unavailable",
+      };
+      const mappedAvailability = availMap[profile.availability] ?? "available";
+
+      if (getDemoRole()) {
+        const ds = loadDemoState();
+        ds.freelancerProfile = {
+          ...ds.freelancerProfile,
+          name: profile.name,
+          headline: profile.headline,
+          bio: profile.bio,
+          location: profile.location,
+          hourlyRate: profile.hourlyRate,
+          availability: mappedAvailability,
+          skills: profile.skills.map((s) => s.name),
+        };
+        saveDemoState(ds);
+        setSaved(true);
+        return;
+      }
+
+      const res = await fetch("/api/freelancers/me", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: profile.name,
+          headline: profile.headline,
+          bio: profile.bio,
+          skills: profile.skills.map((s) => s.name),
+          hourlyRate: profile.hourlyRate,
+          availabilityStatus: mappedAvailability,
+        }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j?.error?.message ?? "Failed to save profile changes.");
+      }
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save profile.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const addSkill = () => {
     if (!newSkill.trim()) return;
@@ -50,13 +107,14 @@ export default function FreelancerProfilePage() {
       title="My Profile & Skills"
       subtitle="Edit your hourly rate, city, availability, and skills visible to clients"
       actions={
-        <Button size="sm" onClick={() => setSaved(true)}>
-          Save Changes
+        <Button size="sm" onClick={handleSave} disabled={saving}>
+          {saving ? "Saving..." : "Save Changes"}
         </Button>
       }
     >
       <div className="space-y-6 max-w-4xl">
-        {saved && <SuccessBanner message="Profile saved! Clients can now see your updated rate, city, and skills." />}
+        {error && <ErrorState message={error} />}
+        {saved && <SuccessBanner message="Profile saved to database! Clients can now see your updated rate and skills." />}
 
         {/* Summary Header Card */}
         <Card>

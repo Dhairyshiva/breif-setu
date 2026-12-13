@@ -1,3 +1,4 @@
+import { getDemoRole, loadDemoState } from "@/lib/demo/store";
 import type {
   AgencyProfile,
   Assessment,
@@ -255,21 +256,45 @@ const DEMO_THREADS: MessageThread[] = [
 
 export const api = {
   getFreelancerProfile: async (): Promise<FreelancerProfile> => {
+    if (getDemoRole()) {
+      const ds = loadDemoState();
+      const fp = ds.freelancerProfile;
+      const availRev: Record<string, FreelancerProfile["availability"]> = {
+        available: "available",
+        busy: "limited",
+        unavailable: "booked",
+      };
+      return {
+        ...DEMO_FREELANCER,
+        id: "demo-freelancer",
+        name: fp.name,
+        headline: fp.headline,
+        bio: fp.bio,
+        location: fp.location,
+        hourlyRate: fp.hourlyRate,
+        availability: availRev[fp.availability] ?? "available",
+        skills: fp.skills.map((s) => ({ name: s, level: "Expert", verified: true })),
+      };
+    }
     const me = await request<any>("/api/auth/me", null);
     if (!me || me.role !== "freelancer" || !me.profile) return DEMO_FREELANCER;
     const p = me.profile;
     return {
-      ...DEMO_FREELANCER,
       id: me.id,
-      name: me.fullName || DEMO_FREELANCER.name,
-      headline: p.headline || DEMO_FREELANCER.headline,
-      bio: p.bio || DEMO_FREELANCER.bio,
-      hourlyRate: p.hourly_rate ?? DEMO_FREELANCER.hourlyRate,
+      name: me.fullName || me.email || "Freelancer",
+      headline: p.headline || "",
+      bio: p.bio || "",
+      location: p.location || "",
+      hourlyRate: p.hourly_rate ?? 0,
       availability: p.availability_status ?? "available",
-      skills:
-        Array.isArray(p.skills) && p.skills.length > 0
-          ? p.skills.map((s: string) => ({ name: s, level: "Expert", verified: true }))
-          : DEMO_FREELANCER.skills,
+      completedProjects: p.completed_projects ?? 0,
+      avgScore: p.avg_score ?? 0,
+      skills: Array.isArray(p.skills)
+        ? p.skills.map((s: string) => ({ name: s, level: "Expert", verified: true }))
+        : [],
+      portfolio: p.portfolio_url
+        ? [{ id: "port-1", title: "Portfolio Link", summary: p.portfolio_url, tag: "Portfolio" }]
+        : [],
     };
   },
   getAgencies: async (): Promise<AgencyProfile[]> => {
@@ -363,32 +388,65 @@ export const api = {
     }));
   },
   getProjects: async (): Promise<Project[]> => {
+    if (getDemoRole()) {
+      const ds = loadDemoState();
+      return ds.projects.map((p) => ({
+        id: p.id,
+        title: p.title,
+        agencyName: p.agencyName,
+        status: p.status === "in_progress" ? "active" : (p.status as Project["status"]),
+        progress: 60,
+        dueDate: p.dueDate,
+        brief: {
+          overview: p.overview,
+          objectives: p.objectives,
+          deliverables: p.deliverables,
+          timeline: p.dueDate,
+          missingFields: p.missingFields,
+        },
+        tasks: ds.assignments
+          .filter((a) => a.projectId === p.id)
+          .map((a) => ({
+            id: a.id,
+            title: a.title,
+            assignee: a.assigneeName,
+            dueDate: a.deadline,
+            completed: a.lifecycleStatus === "completed",
+            priority: a.priority === "urgent" ? "high" : a.priority,
+          })),
+      }));
+    }
     const rows = await request<any[]>("/api/projects", []);
-    if (!Array.isArray(rows) || rows.length === 0) return DEMO_PROJECTS;
+    if (!Array.isArray(rows) || rows.length === 0) return [];
     return rows.map((r) => {
       const sd = r.project_briefs?.structured_data;
       return {
         id: r.id,
         title: r.title,
-        agencyName: "Agency Project",
+        agencyName: r.agency_name || "Agency Project",
         status: r.status === "in_progress" ? "active" : r.status,
         progress: r.project_briefs?.approved_by_agency ? 65 : 25,
-        dueDate: r.deadline ? String(r.deadline).slice(0, 10) : "TBD",
+        dueDate: r.deadline ? String(r.deadline).slice(0, 10) : "Not set",
         brief: {
-          overview: sd?.projectDescription?.value || sd?.summary || "Brief pending AI structuring.",
+          overview: sd?.projectDescription?.value || sd?.summary || r.project_briefs?.raw_prompt || "",
           objectives: sd?.objective?.value ? [sd.objective.value] : sd?.objectives || [],
           deliverables: sd?.deliverables?.value || [],
-          timeline: sd?.deadline?.value || "TBD",
+          timeline: sd?.deadline?.value || "Not set",
           missingFields: sd?.missingFields || [],
         },
-        tasks: DEMO_PROJECTS[0].tasks,
+        tasks: [],
       };
     });
   },
   getProject: async (id: string): Promise<Project> => {
+    if (getDemoRole()) {
+      const list = await api.getProjects();
+      return list.find((p) => p.id === id) ?? list[0] ?? DEMO_PROJECTS[0];
+    }
     if (id === "proj-1") {
       const list = await api.getProjects();
-      return list[0] ?? DEMO_PROJECTS[0];
+      if (list[0]) return api.getProject(list[0].id);
+      return DEMO_PROJECTS[0];
     }
     const r = await request<any>(`/api/projects/${id}`, null);
     if (!r) return DEMO_PROJECTS[0];
@@ -397,27 +455,27 @@ export const api = {
     return {
       id: r.id,
       title: r.title,
-      agencyName: "Agency Project",
+      agencyName: r.agency_name || "Agency Project",
       status: r.status === "in_progress" ? "active" : r.status,
       progress: r.project_briefs?.approved_by_agency ? 65 : 25,
-      dueDate: r.deadline ? String(r.deadline).slice(0, 10) : "TBD",
+      dueDate: r.deadline ? String(r.deadline).slice(0, 10) : "Not set",
       brief: {
-        overview: sd?.projectDescription?.value || sd?.summary || r.project_briefs?.raw_prompt || "Brief pending AI structuring.",
+        overview: sd?.projectDescription?.value || sd?.summary || r.project_briefs?.raw_prompt || "",
         objectives: sd?.objective?.value ? [sd.objective.value] : sd?.objectives || [],
         deliverables: sd?.deliverables?.value || [],
-        timeline: sd?.deadline?.value || "TBD",
+        timeline: sd?.deadline?.value || "Not set",
         missingFields: sd?.missingFields || [],
       },
-      tasks: Array.isArray(tasks) && tasks.length > 0
+      tasks: Array.isArray(tasks)
         ? tasks.map((t) => ({
             id: t.id,
             title: t.title,
-            assignee: "Assigned",
-            dueDate: t.due_date ? String(t.due_date).slice(0, 10) : "TBD",
+            assignee: t.assignee_id ? "Assigned Freelancer" : "Unassigned",
+            dueDate: t.due_date ? String(t.due_date).slice(0, 10) : "Not set",
             completed: t.status === "done",
             priority: t.priority || "medium",
           }))
-        : DEMO_PROJECTS[0].tasks,
+        : [],
     };
   },
   getMissingInfoNotifications: async (existingProjects?: Project[]): Promise<MissingInfoNotification[]> => {
@@ -439,7 +497,26 @@ export const api = {
     return notifs.length > 0 ? notifs : DEMO_NOTIFICATIONS;
   },
   getMessageThreads: async (): Promise<MessageThread[]> => {
+    if (getDemoRole()) {
+      const ds = loadDemoState();
+      return [
+        {
+          id: ds.projects[0]?.id ?? "demo-proj-1",
+          participantName: ds.projects[0]?.title ?? "Demo Project",
+          participantRole: "Demo Isolated Thread",
+          lastMessage: ds.messages[ds.messages.length - 1]?.text ?? "",
+          timestamp: ds.messages[ds.messages.length - 1]?.time ?? "Now",
+          unread: 0,
+          messages: ds.messages.map((m) => ({
+            id: m.id,
+            sender: m.senderRole === getDemoRole() ? ("me" as const) : ("them" as const),
+            text: m.text,
+            time: m.time,
+          })),
+        },
+      ];
+    }
     const rows = await request<MessageThread[]>("/api/messages", []);
-    return Array.isArray(rows) && rows.length > 0 ? rows : DEMO_THREADS;
+    return Array.isArray(rows) ? rows : [];
   },
 };

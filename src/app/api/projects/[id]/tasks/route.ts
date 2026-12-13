@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth/guards";
 import { createTaskSchema } from "@/lib/validations/projects";
 import { ok, fail, handleApiError } from "@/lib/api/response";
+import { parseTaskDescription, serializeTaskDescription } from "@/lib/workflow/models";
 
 export async function GET(
   _req: NextRequest,
@@ -21,7 +22,12 @@ export async function GET(
 
     if (error) return fail("BAD_REQUEST", error.message, 400);
 
-    return ok(data ?? []);
+    const enriched = (data ?? []).map((t) => {
+      const { text, meta } = parseTaskDescription(t.description);
+      return { ...t, cleanDescription: text, meta };
+    });
+
+    return ok(enriched);
   } catch (error) {
     return handleApiError(error);
   }
@@ -39,12 +45,32 @@ export async function POST(
     const body = await req.json();
     const parsed = createTaskSchema.parse(body);
 
+    const hasRichMeta =
+      parsed.responsibilities ||
+      parsed.requiredSkills ||
+      parsed.deliverables ||
+      parsed.submissionInstructions ||
+      parsed.evaluationCriteria ||
+      parsed.linkedAssessmentId;
+
+    const finalDescription = hasRichMeta || parsed.assigneeId
+      ? serializeTaskDescription(parsed.description, {
+          lifecycleStatus: parsed.assigneeId ? "pending_acceptance" : "published",
+          responsibilities: parsed.responsibilities,
+          requiredSkills: parsed.requiredSkills,
+          deliverables: parsed.deliverables,
+          submissionInstructions: parsed.submissionInstructions,
+          evaluationCriteria: parsed.evaluationCriteria,
+          linkedAssessmentId: parsed.linkedAssessmentId ?? null,
+        })
+      : parsed.description;
+
     const { data, error } = await auth.ctx.supabase
       .from("tasks")
       .insert({
         project_id: projectId,
         title: parsed.title,
-        description: parsed.description,
+        description: finalDescription,
         status: parsed.status,
         priority: parsed.priority,
         assignee_id: parsed.assigneeId ?? null,
@@ -56,6 +82,22 @@ export async function POST(
       .single();
 
     if (error) return fail("BAD_REQUEST", error.message, 400);
+
+    if (parsed.assigneeId) {
+      await auth.ctx.supabase.from("messages").insert({
+        project_id: projectId,
+        sender_id: auth.ctx.userId,
+        content: `New assignment "${parsed.title}" assigned and awaiting your acceptance.`,
+        attachments: [
+          {
+            type: "notification",
+            notificationType: "assignment_invite",
+            taskId: data.id,
+            responseStatus: "pending_response",
+          },
+        ],
+      });
+    }
 
     return ok(data, 201);
   } catch (error) {

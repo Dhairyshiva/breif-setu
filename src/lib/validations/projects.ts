@@ -73,12 +73,18 @@ export const aiParseBriefRequestSchema = z.object({
 
 export const createTaskSchema = z.object({
   title: z.string().min(2).max(160),
-  description: z.string().max(3000).default(""),
+  description: z.string().max(4000).default(""),
   status: z.enum(["todo", "in_progress", "review", "done"]).default("todo"),
   priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
   assigneeId: z.string().uuid().nullable().optional(),
   dueDate: z.string().datetime().nullable().optional(),
   position: z.number().int().min(0).default(0),
+  responsibilities: z.array(z.string()).optional(),
+  requiredSkills: z.array(z.string()).optional(),
+  deliverables: z.array(z.string()).optional(),
+  submissionInstructions: z.string().optional(),
+  evaluationCriteria: z.string().optional(),
+  linkedAssessmentId: z.string().uuid().nullable().optional(),
 });
 
 export const updateTaskSchema = z.object({
