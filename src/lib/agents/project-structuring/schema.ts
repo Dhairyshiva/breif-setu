@@ -59,6 +59,15 @@ export const structuredBriefV2Schema = z.object({
   ]),
   missingFields: z.array(z.string()),
   clarificationQuestions: z.array(clarificationQuestionSchema),
+  aiInsights: z
+    .object({
+      requirementAnalysis: z.string().default(""),
+      riskIdentification: z.array(z.string()).default([]),
+      freelancerSkillMatching: z.array(z.string()).default([]),
+      assignmentSuggestions: z.array(z.string()).default([]),
+      actionableRecommendations: z.array(z.string()).default([]),
+    })
+    .optional(),
 });
 
 export type StructuredBriefV2 = z.infer<typeof structuredBriefV2Schema>;

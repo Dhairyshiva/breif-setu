@@ -40,6 +40,7 @@ export async function generateSkillAssessment(
     try {
       const { text } = await generateText({
         model: llm.model,
+        maxOutputTokens: 4096,
         system: [
           "You are BRIEFSETU's Skill Assessment Designer.",
           "Return ONLY valid JSON: { \"questions\": [ { id, type: 'mcq'|'short_answer'|'practical', skill, difficulty: 'beginner'|'intermediate'|'advanced', prompt, options?: string[], correctAnswer?: string, evaluationCriteria, points } ] }.",
@@ -139,8 +140,9 @@ export async function evaluateSkillSubmission(params: {
     try {
       const { text } = await generateText({
         model: llm.model,
+        maxOutputTokens: 4096,
         system:
-          "Return ONLY valid JSON: { \"subjectiveFeedback\": string, \"strengths\": string[], \"improvementAreas\": [{ \"issue\": string, \"howToFix\": string }] }. Do NOT invent or override the numeric score.",
+          "Return ONLY valid JSON: { \"subjectiveFeedback\": string, \"strengths\": string[], \"improvementAreas\": [{ \"issue\": string, \"howToFix\": string }] }. Provide thorough, constructive, context-aware explanations. Do NOT invent or override the numeric score.",
         prompt: JSON.stringify({
           deterministic,
           questions: params.questions.map((q) => ({ id: q.id, skill: q.skill, prompt: q.prompt })),

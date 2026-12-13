@@ -142,6 +142,28 @@ function deterministicExtract(rawInstructions: string): StructuredBriefV2 {
     readinessStatus: "needs_clarification",
     missingFields: [],
     clarificationQuestions: [],
+    aiInsights: {
+      requirementAnalysis:
+        "Initial requirements extracted. Core scope and deliverables need concrete acceptance criteria, firm timeline, and budget confirmation before freelancer handoff.",
+      riskIdentification: [
+        "Ambiguous timeline ('soon'/'ASAP') creates delivery expectation mismatch.",
+        "Unspecified revision policy and asset licensing can trigger mid-sprint scope creep.",
+      ],
+      freelancerSkillMatching:
+        skills.length > 0
+          ? skills.map((s) => `Match vetted freelancers with verified ${s} assessment scores (75%+).`)
+          : ["Vet candidates using a practical skill assessment before project assignment."],
+      assignmentSuggestions: [
+        "Milestone 1: Confirm missing brief details & asset handoff checklist.",
+        "Milestone 2: Deliver initial draft/prototype for agency review.",
+        "Milestone 3: Apply revisions and finalize production deliverables.",
+      ],
+      actionableRecommendations: [
+        "Confirm exact ISO deadline and timezone.",
+        "Define budget range, currency, and included revision rounds.",
+        "Attach reference links and brand assets before publishing.",
+      ],
+    },
   };
 
   const evalResult = evaluateBriefCompleteness(draft);
@@ -162,12 +184,15 @@ export async function structureProjectBrief(rawInstructions: string, categoryHin
   try {
     const { text } = await generateText({
       model: llm.model,
+      maxOutputTokens: 4096,
       system: [
-        "You are BRIEFSETU's zero-hallucination Project Structuring Agent.",
-        "Return ONLY valid JSON matching the exact 15-field structure: projectTitle, objective, projectDescription, scopeOfWork, deliverables, requiredSkills, assetsAndResources, references, deadline, budget, technicalRequirements, softwareOrTools, revisionPolicy, communicationRequirements, acceptanceCriteria.",
-        "Each field must be an object: { value, status: 'confirmed'|'unclear'|'missing'|'not_applicable', sourceQuote: string|null, unclearReason: string|null }.",
+        "You are BRIEFSETU's zero-hallucination Project Structuring & Advisory Agent.",
+        "Return ONLY valid JSON matching the 15-field brief structure PLUS an 'aiInsights' object:",
+        "15 fields: projectTitle, objective, projectDescription, scopeOfWork, deliverables, requiredSkills, assetsAndResources, references, deadline, budget, technicalRequirements, softwareOrTools, revisionPolicy, communicationRequirements, acceptanceCriteria.",
+        "Each field must be: { value, status: 'confirmed'|'unclear'|'missing'|'not_applicable', sourceQuote: string|null, unclearReason: string|null }.",
         "budget.value must be { amount: number|null, currency: string|null, pricingModel: 'fixed'|'hourly'|'milestone'|'unspecified' }.",
         "array fields (scopeOfWork, deliverables, requiredSkills, references, softwareOrTools, acceptanceCriteria) must have value as string[] or null.",
+        "Also include 'aiInsights': { requirementAnalysis: string (detailed multi-sentence analysis), riskIdentification: string[], freelancerSkillMatching: string[], assignmentSuggestions: string[], actionableRecommendations: string[] }.",
         "Extract ONLY facts explicitly stated in rawInstructions. Copy exact substrings into sourceQuote.",
         "NEVER convert relative dates ('soon', 'ASAP', 'Friday', 'next week') into calendar dates; mark status='unclear', value=null.",
         "NEVER invent budgets, revision counts, dimensions, or deliverables. Mark missing fields as status='missing' and value=null.",

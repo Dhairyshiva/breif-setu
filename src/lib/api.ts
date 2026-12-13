@@ -15,6 +15,7 @@ async function request<T>(path: string, fallback: T, init?: RequestInit): Promis
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       credentials: "include",
+      cache: "no-store",
       ...init,
       headers: {
         "Content-Type": "application/json",
@@ -419,8 +420,8 @@ export const api = {
         : DEMO_PROJECTS[0].tasks,
     };
   },
-  getMissingInfoNotifications: async (): Promise<MissingInfoNotification[]> => {
-    const projects = await api.getProjects();
+  getMissingInfoNotifications: async (existingProjects?: Project[]): Promise<MissingInfoNotification[]> => {
+    const projects = existingProjects ?? (await api.getProjects());
     const notifs: MissingInfoNotification[] = [];
     for (const p of projects) {
       for (const field of p.brief.missingFields ?? []) {
@@ -437,5 +438,8 @@ export const api = {
     }
     return notifs.length > 0 ? notifs : DEMO_NOTIFICATIONS;
   },
-  getMessageThreads: () => request("/api/messages", DEMO_THREADS),
+  getMessageThreads: async (): Promise<MessageThread[]> => {
+    const rows = await request<MessageThread[]>("/api/messages", []);
+    return Array.isArray(rows) && rows.length > 0 ? rows : DEMO_THREADS;
+  },
 };

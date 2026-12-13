@@ -18,6 +18,9 @@ export default function AgencyBriefEditorPage() {
   const [project, setProject] = useState<Project | null>(null);
   const [saved, setSaved] = useState(false);
   const [refined, setRefined] = useState(false);
+  const [readiness, setReadiness] = useState<number>(82);
+  const [insights, setInsights] = useState<any | null>(null);
+  const [refining, setRefining] = useState(false);
 
   useEffect(() => {
     api.getProject(projectId).then(setProject);
@@ -32,9 +35,11 @@ export default function AgencyBriefEditorPage() {
   }
 
   const handleAIRefine = async () => {
+    setRefining(true);
     try {
       const res = await fetch("/api/ai/brief/structure", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectId: project.id !== "proj-1" ? project.id : undefined,
@@ -44,6 +49,8 @@ export default function AgencyBriefEditorPage() {
       const json = await res.json();
       const b = json?.data?.brief;
       if (b) {
+        if (typeof b.completenessScore === "number") setReadiness(b.completenessScore);
+        if (b.aiInsights) setInsights(b.aiInsights);
         setProject({
           ...project,
           brief: {
@@ -57,6 +64,7 @@ export default function AgencyBriefEditorPage() {
         });
       }
     } catch {}
+    setRefining(false);
     setRefined(true);
   };
 
@@ -93,9 +101,9 @@ export default function AgencyBriefEditorPage() {
       subtitle={project.title}
       actions={
         <div className="flex items-center gap-2">
-          <Badge variant="warning">AI Readiness: 82%</Badge>
-          <Button size="sm" variant="outline" onClick={handleAIRefine}>
-            <Wand2 className="h-3.5 w-3.5" /> AI Auto-Refine
+          <Badge variant={readiness >= 80 ? "success" : "warning"}>AI Readiness: {readiness}%</Badge>
+          <Button size="sm" variant="outline" onClick={handleAIRefine} disabled={refining}>
+            <Wand2 className="h-3.5 w-3.5" /> {refining ? "Analyzing..." : "AI Auto-Refine"}
           </Button>
           <Button size="sm" onClick={handleSaveAndSync}>
             <Save className="h-3.5 w-3.5" /> Save &amp; Sync
@@ -135,6 +143,54 @@ export default function AgencyBriefEditorPage() {
             />
           </CardContent>
         </Card>
+
+        {insights && (
+          <Card>
+            <CardHeader>
+              <CardTitle>AI Requirement Analysis &amp; Recommendations</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              {insights.requirementAnalysis && (
+                <div>
+                  <h4 className="font-semibold text-slate-900">Requirement Analysis</h4>
+                  <p className="mt-1 text-slate-600">{insights.requirementAnalysis}</p>
+                </div>
+              )}
+              {Array.isArray(insights.riskIdentification) && insights.riskIdentification.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-slate-900">Identified Risks</h4>
+                  <ul className="mt-1 list-disc pl-5 space-y-1 text-slate-600">
+                    {insights.riskIdentification.map((r: string, i: number) => <li key={i}>{r}</li>)}
+                  </ul>
+                </div>
+              )}
+              {Array.isArray(insights.freelancerSkillMatching) && insights.freelancerSkillMatching.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-slate-900">Freelancer Skill Matching</h4>
+                  <ul className="mt-1 list-disc pl-5 space-y-1 text-slate-600">
+                    {insights.freelancerSkillMatching.map((s: string, i: number) => <li key={i}>{s}</li>)}
+                  </ul>
+                </div>
+              )}
+              {Array.isArray(insights.assignmentSuggestions) && insights.assignmentSuggestions.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-slate-900">Assignment Suggestions</h4>
+                  <ul className="mt-1 list-disc pl-5 space-y-1 text-slate-600">
+                    {insights.assignmentSuggestions.map((a: string, i: number) => <li key={i}>{a}</li>)}
+                  </ul>
+                </div>
+              )}
+              {Array.isArray(insights.actionableRecommendations) && insights.actionableRecommendations.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-slate-900">Actionable Next Steps</h4>
+                  <ul className="mt-1 list-disc pl-5 space-y-1 text-slate-600">
+                    {insights.actionableRecommendations.map((n: string, i: number) => <li key={i}>{n}</li>)}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </AppShell>
   );

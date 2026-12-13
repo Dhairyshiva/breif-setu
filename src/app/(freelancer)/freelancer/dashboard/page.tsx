@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, CheckSquare, FolderKanban, MessageSquare, ArrowRight } from "lucide-react";
+import { Award, CheckSquare, FolderKanban, MessageSquare, ArrowRight, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { MetricCard } from "@/components/shared/MetricCard";
 import { LoadingState, ErrorState } from "@/components/shared/StatusState";
@@ -16,16 +16,42 @@ export default function FreelancerDashboard() {
   const [profile, setProfile] = useState<FreelancerProfile | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const loadData = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      const [p, projs] = await Promise.all([api.getFreelancerProfile(), api.getProjects()]);
+      setProfile(p);
+      setProjects(projs);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to refresh dashboard.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
   useEffect(() => {
+    let active = true;
     Promise.all([api.getFreelancerProfile(), api.getProjects()])
       .then(([p, projs]) => {
+        if (!active) return;
         setProfile(p);
         setProjects(projs);
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load dashboard.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
@@ -34,49 +60,57 @@ export default function FreelancerDashboard() {
       title="Freelancer Dashboard"
       subtitle={profile ? `Welcome back, ${profile.name}` : "Your collaboration overview"}
       actions={
-        <Link href="/freelancer/discover">
-          <Button size="sm">Discover Agencies</Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => loadData(true)} disabled={refreshing}>
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </Button>
+          <Link href="/freelancer/discover">
+            <Button size="sm">Discover Agencies</Button>
+          </Link>
+        </div>
       }
     >
       {loading && <LoadingState rows={4} />}
-      {error && <ErrorState message={error} />}
+      {error && <ErrorState message={error} onRetry={() => loadData(true)} />}
       {!loading && !error && (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <MetricCard label="Active Projects" value={projects.length} hint="1 sprint in progress" icon={FolderKanban} />
-            <MetricCard label="Avg Assessment Score" value={`${profile?.avgScore ?? 0}%`} hint="Top 5% in guild" icon={Award} />
-            <MetricCard label="Completed Projects" value={profile?.completedProjects ?? 0} hint="100% on-time" icon={CheckSquare} />
-            <MetricCard label="Unread Messages" value={1} hint="From Northstar Digital" icon={MessageSquare} />
+            <MetricCard label="Active Projects" value={projects.length} hint="Current workspace" icon={FolderKanban} />
+            <MetricCard label="Avg Assessment Score" value={`${profile?.avgScore ?? 0}%`} hint="Verified rubric" icon={Award} />
+            <MetricCard label="Completed Projects" value={profile?.completedProjects ?? 0} hint="Delivery history" icon={CheckSquare} />
+            <MetricCard label="Messages" value={projects.length} hint="Active threads" icon={MessageSquare} />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
+          <div className="grid gap-6 lg:grid-cols-3 items-stretch">
+            <Card className="lg:col-span-2 flex flex-col">
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Active Project Workspace</CardTitle>
                 <Link href="/freelancer/projects/proj-1" className="text-xs font-medium text-blue-600 hover:underline">
                   Open workspace →
                 </Link>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="grid gap-4 sm:grid-cols-2 flex-1">
                 {projects.map((proj) => (
-                  <div key={proj.id} className="rounded-lg border border-slate-200 p-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <h4 className="font-semibold text-slate-900">{proj.title}</h4>
-                        <p className="text-xs text-slate-500">{proj.agencyName} • Due {proj.dueDate}</p>
+                  <div key={proj.id} className="flex flex-col justify-between rounded-lg border border-slate-200 p-4">
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h4 className="font-semibold text-slate-900 truncate">{proj.title}</h4>
+                          <p className="text-xs text-slate-500">{proj.agencyName} • Due {proj.dueDate}</p>
+                        </div>
+                        <Badge variant="blue" className="shrink-0">{proj.progress}%</Badge>
                       </div>
-                      <Badge variant="blue">{proj.progress}% complete</Badge>
+                      <div className="mt-3 h-2 w-full rounded-full bg-stone-100">
+                        <div className="h-2 rounded-full bg-teal-700" style={{ width: `${proj.progress}%` }} />
+                      </div>
                     </div>
-                    <div className="mt-3 h-2 w-full rounded-full bg-stone-100">
-                      <div className="h-2 rounded-full bg-teal-700" style={{ width: `${proj.progress}%` }} />
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-4 flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                       <Link href={`/freelancer/projects/${proj.id}/brief`}>
                         <Button variant="outline" size="sm">View AI Brief</Button>
                       </Link>
                       <Link href={`/freelancer/projects/${proj.id}/tasks`}>
-                        <Button variant="ghost" size="sm">Task Checklist</Button>
+                        <Button variant="ghost" size="sm">Assignments</Button>
                       </Link>
                     </div>
                   </div>
@@ -84,7 +118,7 @@ export default function FreelancerDashboard() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="flex flex-col justify-between">
               <CardHeader>
                 <CardTitle>Next Skill Assessment</CardTitle>
               </CardHeader>
