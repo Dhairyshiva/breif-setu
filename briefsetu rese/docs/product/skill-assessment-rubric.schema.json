@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2006-07/schema#",
+  "$id": "https://platform.internal/schemas/skill-assessment-rubric.schema.json",
+  "title": "SkillAssessmentEvaluation",
+  "description": "Machine-readable schema for skill assessment definitions, rubric scoring, pass/fail thresholds, and structured freelancer feedback.",
+  "type": "object",
+  "required": [
+    "assessment_id",
+    "track",
+    "skill_level",
+    "passing_threshold",
+    "overall_score",
+    "passed",
+    "result_tier",
+    "dimension_scores",
+    "feedback"
+  ],
+  "properties": {
+    "assessment_id": {
+      "type": "string",
+      "examples": ["ASSESS-VE-MID-01", "ASSESS-GD-MID-01", "ASSESS-LD-MID-01", "ASSESS-SM-MID-01"]
+    },
+    "submission_id": { "type": ["string", "null"] },
+    "freelancer_id": { "type": ["string", "null"] },
+    "track": {
+      "type": "string",
+      "enum": ["video_editing", "graphic_design", "logo_design", "social_media_content"]
+    },
+    "skill_level": {
+      "type": "string",
+      "enum": ["beginner", "intermediate", "senior"]
+    },
+    "passing_threshold": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 75
+    },
+    "overall_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "critical_floor_failed": {
+      "type": "boolean",
+      "description": "True if any critical dimension scored below the difficulty floor."
+    },
+    "passed": {
+      "type": "boolean",
+      "description": "True iff overall_score >= passing_threshold AND critical_floor_failed == false."
+    },
+    "result_tier": {
+      "type": "string",
+      "enum": ["beginner_verified", "agency_ready_verified", "senior_verified", "developing", "not_ready"]
+    },
+    "badge_awarded": {
+      "type": ["string", "null"]
+    },
+    "dimension_scores": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "dimension_id",
+          "dimension_name",
+          "max_points",
+          "awarded_points",
+          "is_critical",
+          "critical_floor_points",
+          "band",
+          "evidence_note"
+        ],
+        "properties": {
+          "dimension_id": { "type": "string" },
+          "dimension_name": { "type": "string" },
+          "max_points": { "type": "number", "minimum": 1 },
+          "awarded_points": { "type": "number", "minimum": 0 },
+          "is_critical": { "type": "boolean" },
+          "critical_floor_points": { "type": "number", "minimum": 0 },
+          "band": {
+            "type": "string",
+            "enum": ["poor", "developing", "agency_ready", "exceptional"]
+          },
+          "evidence_note": {
+            "type": "string",
+            "description": "Concrete observation from the submission justifying the score."
+          }
+        }
+      }
+    },
+    "feedback": {
+      "type": "object",
+      "required": ["summary", "strengths", "gaps", "actionable_next_steps"],
+      "properties": {
+        "summary": { "type": "string" },
+        "strengths": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["dimension_name", "issue", "how_to_fix"],
+            "properties": {
+              "dimension_name": { "type": "string" },
+              "issue": { "type": "string" },
+              "how_to_fix": { "type": "string" }
+            }
+          }
+        },
+        "actionable_next_steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "retake_eligible_after_days": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

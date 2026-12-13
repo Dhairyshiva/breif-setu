@@ -1,0 +1,325 @@
+{
+  "schema_version": "1.0.0",
+  "platform": "BRIEFSETU",
+  "difficulty_levels": [
+    {
+      "level": "beginner",
+      "label": "Level 1 — Foundations",
+      "passing_threshold": 70,
+      "unlocks": "Entry/assistant tasks and guided community practice briefs"
+    },
+    {
+      "level": "intermediate",
+      "label": "Level 2 — Agency-Ready (Core)",
+      "passing_threshold": 75,
+      "unlocks": "Standard paid agency briefs and verified track badge"
+    },
+    {
+      "level": "senior",
+      "label": "Level 3 — Senior / Lead",
+      "passing_threshold": 85,
+      "unlocks": "High-budget retainers, rush turnarounds, and multi-channel campaigns"
+    }
+  ],
+  "assessments": [
+    {
+      "assessment_id": "ASSESS-VE-BEG-01",
+      "track": "video_editing",
+      "difficulty_level": "beginner",
+      "title": "Clean Talking-Head Cut & Basic Captioning",
+      "time_box_minutes": 45,
+      "passing_threshold": 70,
+      "test_objective": "Verify basic timeline assembly, dead-air removal, clean audio leveling, and readable subtitles.",
+      "practical_task": "Trim a 2-minute raw founder interview clip down to a clean 45–60s 16:9 LinkedIn update, remove filler pauses ('um', long silences), add simple intro lower-third and accurate subtitles, and export 1080p MP4.",
+      "diagnostic_questions": [
+        "What frame rate and resolution should your export match if the raw footage was shot at 1080p 30fps?",
+        "How do you prevent audio clicks or pops at jump cuts?"
+      ],
+      "expected_outputs": [
+        "Final_TalkingHead_16x9.mp4 (1920x1080, 30fps, H.264)",
+        "Timeline screenshot with labeled audio/video tracks"
+      ],
+      "rubric": [
+        { "dimension_id": "ve_beg_1", "name": "Cut Cleanliness & Dead-Air Removal", "max_points": 30, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "ve_beg_2", "name": "Audio Levels & Cut Smoothing", "max_points": 25, "is_critical": true, "critical_floor_points": 15 },
+        { "dimension_id": "ve_beg_3", "name": "Subtitle Accuracy & Legibility", "max_points": 25, "is_critical": true, "critical_floor_points": 15 },
+        { "dimension_id": "ve_beg_4", "name": "Export Spec & Diagnostic Answers", "max_points": 20, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-VE-MID-01",
+      "track": "video_editing",
+      "difficulty_level": "intermediate",
+      "title": "Short-Form Paid Ad & Retention Edit (9:16)",
+      "time_box_minutes": 100,
+      "passing_threshold": 75,
+      "test_objective": "Verify conversion-focused short-form pacing, B-roll storytelling, safe-zone caption compliance, and voice-over-music mixing.",
+      "practical_task": "Transform a 90s raw founder clip + 4 B-roll clips + brand kit (#FF5A36, Inter Bold) + music track into a 25–30s 9:16 vertical ad for PulseHydrate with a <=2.5s hook, >=3 B-roll cutaways, safe-zone captions, and balanced mix.",
+      "diagnostic_questions": [
+        "What LUFS/dB targets and processing chain fix a voiceover swinging from -2 dB to -22 dB over -6 dB music?",
+        "Why must captions avoid the bottom 20% and right 15% on 9:16 Reels/TikTok exports?",
+        "Which 3 clarifying questions do you ask if an agency sends raw footage without aspect ratio or caption specs?"
+      ],
+      "expected_outputs": [
+        "PulseHydrate_Ad_9x16_Final.mp4 (1080x1920, 30fps, H.264, 25–30s)",
+        "Timeline track screenshot",
+        "Written answers to 3 diagnostic questions"
+      ],
+      "rubric": [
+        { "dimension_id": "ve_mid_1", "name": "Hook & Narrative Pacing", "max_points": 25, "is_critical": true, "critical_floor_points": 15 },
+        { "dimension_id": "ve_mid_2", "name": "Captioning & Safe-Zone Compliance", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "ve_mid_3", "name": "Audio Mixing & Sound Design", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "ve_mid_4", "name": "Visual Polish & Technical Export", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "ve_mid_5", "name": "Diagnostic Technical & Brief Judgment", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-VE-SEN-01",
+      "track": "video_editing",
+      "difficulty_level": "senior",
+      "title": "Multi-Aspect Brand Documentary + Motion Graphics Package",
+      "time_box_minutes": 150,
+      "passing_threshold": 85,
+      "test_objective": "Verify multi-camera color grading, custom motion graphics, multi-aspect delivery (16:9 + 9:16), and Premiere/Resolve project handoff hygiene.",
+      "practical_task": "Edit a 60s brand mini-story from Log/flat multi-cam footage with custom animated lower-thirds/callouts, full sound design stem separation, color-matched LUT grade, and deliver both 16:9 YouTube master and reframed 9:16 cutdown plus clean packaged project file.",
+      "diagnostic_questions": [
+        "How do you structure audio stems (Dialogue, SFX, Music) for an agency client requesting localized versions later?",
+        "How do you handle mixed frame rates (24fps A-roll + 60fps B-roll) on a 24fps timeline?"
+      ],
+      "expected_outputs": [
+        "Master_16x9_4K.mp4 and Cutdown_9x16_1080p.mp4",
+        "Packaged project archive screenshot showing bin organization and audio stems"
+      ],
+      "rubric": [
+        { "dimension_id": "ve_sen_1", "name": "Storytelling, Rhythm & Motion Integration", "max_points": 25, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "ve_sen_2", "name": "Color Matching & Log Grading", "max_points": 20, "is_critical": true, "critical_floor_points": 14 },
+        { "dimension_id": "ve_sen_3", "name": "Multi-Stem Sound Design & Loudness", "max_points": 20, "is_critical": true, "critical_floor_points": 14 },
+        { "dimension_id": "ve_sen_4", "name": "Aspect Reframing & Project Handoff Hygiene", "max_points": 20, "is_critical": true, "critical_floor_points": 14 },
+        { "dimension_id": "ve_sen_5", "name": "Senior Workflow Architecture", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-GD-BEG-01",
+      "track": "graphic_design",
+      "difficulty_level": "beginner",
+      "title": "Single Promotional Social Poster & Brand Alignment",
+      "time_box_minutes": 45,
+      "passing_threshold": 70,
+      "test_objective": "Verify clean alignment, color contrast accessibility, and adherence to a fixed brand palette and copy.",
+      "practical_task": "Design 1 Instagram square promotional post (1080x1080px, sRGB) for a weekend coffee workshop using provided logo PNG, 2 brand hex colors, headline, date/time, and CTA button without distorting assets.",
+      "diagnostic_questions": [
+        "What minimum contrast or legibility checks ensure white text remains readable over photography?",
+        "Why should you avoid stretching raster PNG logos?"
+      ],
+      "expected_outputs": [
+        "Workshop_Promo_1080x1080.png",
+        "Editable Figma/PSD layer screenshot"
+      ],
+      "rubric": [
+        { "dimension_id": "gd_beg_1", "name": "Layout Alignment & Spacing", "max_points": 30, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "gd_beg_2", "name": "Typography Contrast & Readability", "max_points": 30, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "gd_beg_3", "name": "Brand Asset Integrity & Export Size", "max_points": 25, "is_critical": true, "critical_floor_points": 15 },
+        { "dimension_id": "gd_beg_4", "name": "Diagnostic Fundamentals", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-GD-MID-01",
+      "track": "graphic_design",
+      "difficulty_level": "intermediate",
+      "title": "Campaign Carousel (4:5 Digital) & A5 Print Flyer Adaptation",
+      "time_box_minutes": 100,
+      "passing_threshold": 75,
+      "test_objective": "Verify visual hierarchy, multi-slide narrative consistency, and cross-medium production hygiene (RGB digital + CMYK bleed print).",
+      "practical_task": "Design a 3-slide Instagram carousel (1080x1350px) AND an A5 print flyer (148x210mm + 3mm bleed) for 'Kanso Desk' using Charcoal #1E2022, Warm Sand #F4EFE6, Terracotta #D95D39, Plus Jakarta Sans + Inter, and provided product cutout.",
+      "diagnostic_questions": [
+        "What goes wrong when sending an RGB 72 DPI file without bleed to an offset printer, and how do you prep it properly?",
+        "How do you handle a client request to 'make the logo bigger and add 3 badges' without breaking visual hierarchy?"
+      ],
+      "expected_outputs": [
+        "Kanso_Carousel_01.png, _02.png, _03.png (1080x1350px)",
+        "Kanso_Flyer_A5_PrintReady.pdf (3mm bleed + crop marks)",
+        "Named-layer source file/Figma link + diagnostic answers"
+      ],
+      "rubric": [
+        { "dimension_id": "gd_mid_1", "name": "Visual Hierarchy & Typography", "max_points": 25, "is_critical": true, "critical_floor_points": 15 },
+        { "dimension_id": "gd_mid_2", "name": "Brand & Brief Adherence", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "gd_mid_3", "name": "Cross-Format Adaptation (Digital -> Print)", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "gd_mid_4", "name": "Production & Export Hygiene", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "gd_mid_5", "name": "Prepress & Client Judgment", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-GD-SEN-01",
+      "track": "graphic_design",
+      "difficulty_level": "senior",
+      "title": "Omnichannel Campaign Kit & Reusable Design System",
+      "time_box_minutes": 150,
+      "passing_threshold": 85,
+      "test_objective": "Verify scalable componentized design systems, multi-format ad variations, and agency-ready art direction.",
+      "practical_task": "Build a reusable Figma component campaign kit for a SaaS launch: 1200x628 LinkedIn Ad, 1080x1920 Story Ad, 160x600 Web Display Banner, and an art-directed hero visual using tokenized color/type styles.",
+      "diagnostic_questions": [
+        "How do you structure Figma auto-layout and variables so junior designers can localize 12 language variants safely?",
+        "What display-ad file weight and safe-area limits govern programmatic HTML5/static banners?"
+      ],
+      "expected_outputs": [
+        "3 exported ad sizes + Figma component library link",
+        "Component documentation note + diagnostic answers"
+      ],
+      "rubric": [
+        { "dimension_id": "gd_sen_1", "name": "Art Direction & Visual Distinction", "max_points": 25, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "gd_sen_2", "name": "System Scalability & Component Hygiene", "max_points": 25, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "gd_sen_3", "name": "Multi-Ratio Composition Control", "max_points": 20, "is_critical": true, "critical_floor_points": 14 },
+        { "dimension_id": "gd_sen_4", "name": "Production Spec Precision", "max_points": 15, "is_critical": true, "critical_floor_points": 10 },
+        { "dimension_id": "gd_sen_5", "name": "Design Ops & Localization Judgment", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-LD-BEG-01",
+      "track": "logo_design",
+      "difficulty_level": "beginner",
+      "title": "Clean Geometric Monogram & Vector Tracing Discipline",
+      "time_box_minutes": 60,
+      "passing_threshold": 70,
+      "test_objective": "Verify true vector construction, clean Bezier anchor discipline, and monochrome legibility.",
+      "practical_task": "Create a clean geometric lettermark ('MK' Architecture) in pure black and pure white using Illustrator/Figma vector paths, exported as outlined SVG and 1000x1000 transparent PNG.",
+      "diagnostic_questions": [
+        "Why must fonts be converted to outlines before delivering final SVG/EPS logo files?",
+        "What is the difference between a raster PNG and a vector SVG when scaling for signage?"
+      ],
+      "expected_outputs": [
+        "MK_Monogram_Black.svg, MK_Monogram_White.svg, MK_Monogram.png"
+      ],
+      "rubric": [
+        { "dimension_id": "ld_beg_1", "name": "Geometric Balance & Alignment", "max_points": 30, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "ld_beg_2", "name": "Vector Path & Outlining Hygiene", "max_points": 35, "is_critical": true, "critical_floor_points": 21 },
+        { "dimension_id": "ld_beg_3", "name": "Light/Dark Contrast Integrity", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "ld_beg_4", "name": "Vector Literacy Answers", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-LD-MID-01",
+      "track": "logo_design",
+      "difficulty_level": "intermediate",
+      "title": "Scalable Brand Combination Mark & Multi-Lockup Package",
+      "time_box_minutes": 130,
+      "passing_threshold": 75,
+      "test_objective": "Verify original conceptual identity design, optical kerning, 32px favicon scalability, and complete agency vector lockup delivery.",
+      "practical_task": "Design 1 original combination mark for 'Northstar Coldbrew' (crisp, modern, remote-worker specialty coffee) with horizontal, stacked, monochrome, reversed, and icon-only 32x32px favicon lockups plus a 1-page mini spec sheet.",
+      "diagnostic_questions": [
+        "Why do hairline strokes, gradients, and drop shadows fail in real logo deliverables, and how do you handle depth cleanly?",
+        "What makes a logo trademark-safe vs. risky when using stock icon libraries?"
+      ],
+      "expected_outputs": [
+        "Northstar_Logo_Presentation.pdf (4 lockups + 32px test + mini spec sheet)",
+        "Northstar_Primary_Color.svg and Northstar_Icon_Mono.svg (outlined)"
+      ],
+      "rubric": [
+        { "dimension_id": "ld_mid_1", "name": "Concept Originality & Brand Fit", "max_points": 25, "is_critical": true, "critical_floor_points": 15 },
+        { "dimension_id": "ld_mid_2", "name": "Scalability & Optical Balance", "max_points": 25, "is_critical": true, "critical_floor_points": 15 },
+        { "dimension_id": "ld_mid_3", "name": "Vector Craft & File Delivery", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "ld_mid_4", "name": "System Thinking & Mini Spec Sheet", "max_points": 15, "is_critical": false, "critical_floor_points": 0 },
+        { "dimension_id": "ld_mid_5", "name": "IP & Production Knowledge", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-LD-SEN-01",
+      "track": "logo_design",
+      "difficulty_level": "senior",
+      "title": "Rebrand Identity System, Custom Wordmark & Brand Guidelines",
+      "time_box_minutes": 180,
+      "passing_threshold": 85,
+      "test_objective": "Verify custom typographic modification, responsive logo architecture (primary/secondary/submark), and agency-ready brand guidelines.",
+      "practical_task": "Design a responsive 3-tier logo system for a B2B fintech rebrand ('ClearLedger') with bespoke letterform customization, grid construction diagram, do/don't misuse rules, CMYK/RGB/HEX/Pantone equivalents, and real-world UI/print application.",
+      "diagnostic_questions": [
+        "How do you handle responsive logo simplification across billboard, mobile navbar, and 16px favicon contexts?",
+        "What licensing pitfalls arise with commercial desktop vs. webfont/app embedding for bespoke wordmarks?"
+      ],
+      "expected_outputs": [
+        "ClearLedger_Brand_Identity_Guide.pdf",
+        "Packaged SVG/EPS master suite"
+      ],
+      "rubric": [
+        { "dimension_id": "ld_sen_1", "name": "Strategic Positioning & Concept Depth", "max_points": 25, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "ld_sen_2", "name": "Bespoke Typography & Optical Precision", "max_points": 25, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "ld_sen_3", "name": "Responsive Lockup Architecture", "max_points": 20, "is_critical": true, "critical_floor_points": 14 },
+        { "dimension_id": "ld_sen_4", "name": "Guidelines Completeness & Production Specs", "max_points": 15, "is_critical": true, "critical_floor_points": 10 },
+        { "dimension_id": "ld_sen_5", "name": "Licensing & Enterprise Delivery Literacy", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-SM-BEG-01",
+      "track": "social_media_content",
+      "difficulty_level": "beginner",
+      "title": "Single-Platform Post Pack (Caption, Hook & Basic Static Visual)",
+      "time_box_minutes": 45,
+      "passing_threshold": 70,
+      "test_objective": "Verify clear hook writing, zero fluff/buzzword copywriting, and clean single-platform visual formatting.",
+      "practical_task": "Write 2 Instagram post captions (with hooks + CTAs) and design 1 clean 1080x1080 quote/tip graphic for a local specialty bakery launching weekend sourdough classes.",
+      "diagnostic_questions": [
+        "Why should the first line of an Instagram or LinkedIn caption avoid generic greetings?",
+        "What is the purpose of matching a single clear CTA to a post?"
+      ],
+      "expected_outputs": [
+        "Bakery_Posts.md (2 captions + hashtags)",
+        "Bakery_Tip_1080x1080.png"
+      ],
+      "rubric": [
+        { "dimension_id": "sm_beg_1", "name": "Hook Clarity & Zero-Fluff Copy", "max_points": 35, "is_critical": true, "critical_floor_points": 21 },
+        { "dimension_id": "sm_beg_2", "name": "Visual Readability & Format Fit", "max_points": 30, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "sm_beg_3", "name": "CTA Alignment & Tone", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "sm_beg_4", "name": "Diagnostic Fundamentals", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-SM-MID-01",
+      "track": "social_media_content",
+      "difficulty_level": "intermediate",
+      "title": "Cross-Platform Campaign Pack (Reel Script + LinkedIn Carousel + Copy)",
+      "time_box_minutes": 90,
+      "passing_threshold": 75,
+      "test_objective": "Verify platform-native hook engineering, B2B/SaaS storytelling, mobile-first carousel design, and conversion-aligned copywriting.",
+      "practical_task": "For 'LoopNote' (AI meeting notes for PMs, goal = free-trial signups): create (1) 30–40s Reel script/storyboard with 3s visual+spoken hook, (2) 5-slide LinkedIn carousel outline + designed Slide 1 & Slide 2 (1080x1350px), and (3) platform-tailored IG + LinkedIn captions.",
+      "diagnostic_questions": [
+        "Why shouldn't an agency cross-post the exact same caption and pacing verbatim from Instagram Reels to LinkedIn?",
+        "If the goal is free-trial signups, which 2 metrics matter most and how do they change your CTA?",
+        "List 3 essential clarifications needed for: 'Make 12 viral posts for our SaaS client this month.'"
+      ],
+      "expected_outputs": [
+        "LoopNote_Content_Pack.pdf (script + 5-slide outline + captions + answers)",
+        "LoopNote_Carousel_Slide1.png & _Slide2.png (1080x1350px)"
+      ],
+      "rubric": [
+        { "dimension_id": "sm_mid_1", "name": "Hook Strength & Retention Structure", "max_points": 25, "is_critical": true, "critical_floor_points": 15 },
+        { "dimension_id": "sm_mid_2", "name": "Platform Native Copy & Tone", "max_points": 25, "is_critical": true, "critical_floor_points": 15 },
+        { "dimension_id": "sm_mid_3", "name": "Visual Execution & Readability", "max_points": 20, "is_critical": true, "critical_floor_points": 12 },
+        { "dimension_id": "sm_mid_4", "name": "Funnel & Brief Alignment", "max_points": 15, "is_critical": false, "critical_floor_points": 0 },
+        { "dimension_id": "sm_mid_5", "name": "Strategic & Client Judgment", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    },
+    {
+      "assessment_id": "ASSESS-SM-SEN-01",
+      "track": "social_media_content",
+      "difficulty_level": "senior",
+      "title": "30-Day Funnel Content Calendar, Hook Testing Matrix & Creative Brief",
+      "time_box_minutes": 150,
+      "passing_threshold": 85,
+      "test_objective": "Verify strategic content pillar architecture, A/B hook testing frameworks, KPI attribution, and ability to direct junior editors/designers.",
+      "practical_task": "Build a 2-week sprint content system (8 assets across Reels, LinkedIn Carousels, Founder POV posts) for a B2B SaaS launch with 3 content pillars, A/B hook variants, production briefs for an editor/designer, and UTM/KPI measurement plan.",
+      "diagnostic_questions": [
+        "How do you diagnose a Reel with 45% 3-second hold rate but <10% completion rate vs. a Reel with 18% hold rate and 60% completion?",
+        "How do you structure creative briefs so an agency video editor and graphic designer execute your calendar without daily meetings?"
+      ],
+      "expected_outputs": [
+        "SaaS_Sprint_Content_System.pdf (calendar + hook matrix + 2 production sub-briefs)",
+        "Sample hero carousel/script + diagnostic analysis"
+      ],
+      "rubric": [
+        { "dimension_id": "sm_sen_1", "name": "Funnel & Pillar Strategy Architecture", "max_points": 25, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "sm_sen_2", "name": "Hook Experimentation & Copy Precision", "max_points": 25, "is_critical": true, "critical_floor_points": 18 },
+        { "dimension_id": "sm_sen_3", "name": "Cross-Team Production Brief Clarity", "max_points": 20, "is_critical": true, "critical_floor_points": 14 },
+        { "dimension_id": "sm_sen_4", "name": "Analytics & Attribution Logic", "max_points": 15, "is_critical": true, "critical_floor_points": 10 },
+        { "dimension_id": "sm_sen_5", "name": "Senior Retention Diagnosis", "max_points": 15, "is_critical": false, "critical_floor_points": 0 }
+      ]
+    }
+  ]
+}

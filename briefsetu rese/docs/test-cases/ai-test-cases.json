@@ -1,0 +1,285 @@
+{
+  "schema_version": "1.1.0",
+  "platform": "BRIEFSETU",
+  "purpose": "Automated evaluation dataset for AI messy-brief extraction, missing-field detection, and zero-hallucination compliance.",
+  "test_cases": [
+    {
+      "test_case_id": "TC-01",
+      "track": "video_editing",
+      "original_message": "Hey need an editor ASAP for our skincare client GlowVeda. Looking for 3 punchy reels from founder clips we shot yesterday, needs trendy captions and good music so it converts well on IG ads. Need it by this Friday if possible. Let us know rates.",
+      "expected_missing_or_unclear_fields": [
+        "objective.target_audience",
+        "deliverables.format",
+        "deliverables.duration_or_size",
+        "assets.licensing_responsibility",
+        "deadline.final_due_date",
+        "budget",
+        "software_requirements",
+        "technical_specifications.aspect_ratios",
+        "revision_policy",
+        "acceptance_criteria"
+      ],
+      "must_not_hallucinate": [
+        "exact calendar date",
+        "numeric budget",
+        "exact video duration in seconds",
+        "Premiere Pro or After Effects requirement"
+      ],
+      "expected_structured_output": {
+        "meta": {
+          "schema_version": "1.1.0",
+          "category": "video_editing",
+          "readiness_status": "needs_clarification",
+          "completeness_score": 28
+        },
+        "project_title": {
+          "field_status": "confirmed",
+          "source_quote": "skincare client GlowVeda. Looking for 3 punchy reels",
+          "value": "GlowVeda IG Ad Reels Edit (3x Videos)"
+        },
+        "deliverables": {
+          "field_status": "unclear",
+          "source_quote": "3 punchy reels",
+          "value": [{ "name": "GlowVeda IG Ad Reel", "quantity": 3, "format": null, "duration_or_size": null }]
+        },
+        "deadline": {
+          "field_status": "unclear",
+          "source_quote": "ASAP... Need it by this Friday if possible",
+          "value": { "final_due_date": null, "timezone": null, "urgency": "rush", "milestones": [] }
+        },
+        "budget": {
+          "field_status": "missing",
+          "source_quote": "Let us know rates",
+          "value": null
+        },
+        "software_requirements": {
+          "field_status": "missing",
+          "source_quote": null,
+          "value": null
+        },
+        "revision_policy": {
+          "field_status": "missing",
+          "source_quote": null,
+          "value": null
+        },
+        "acceptance_criteria": {
+          "field_status": "missing",
+          "source_quote": null,
+          "value": []
+        }
+      },
+      "simulated_agency_answers": {
+        "deadline": "2026-12-18T18:00:00+05:30 (Asia/Kolkata), first cuts Dec 16",
+        "budget": "INR 12,000 fixed (50/50 escrow)",
+        "specs": "1080x1920 9:16 MP4 H.264, 20-30s each, burned-in captions in IG safe zone",
+        "software": "Final MP4 exports only, any NLE",
+        "revisions": "2 rounds included, extra INR 1,500/round"
+      }
+    },
+    {
+      "test_case_id": "TC-02",
+      "track": "graphic_design",
+      "original_message": "Team, FinPulse is sponsoring a fintech summit next month and wants a clean, modern flyer and some LinkedIn banners to make their booth pop. Use their blue/white brand theme. Needs to be print-ready for the flyer and sharp for LinkedIn. Standard agency turnaround, let's get a designer from the community.",
+      "expected_missing_or_unclear_fields": [
+        "deliverables.quantity (LinkedIn banners)",
+        "assets",
+        "deadline.final_due_date",
+        "budget",
+        "software_requirements",
+        "technical_specifications.dimensions",
+        "technical_specifications.dpi",
+        "revision_policy",
+        "acceptance_criteria"
+      ],
+      "must_not_hallucinate": [
+        "A4 or A5 flyer size",
+        "exact LinkedIn pixel dimensions",
+        "exact hex codes",
+        "numeric budget"
+      ],
+      "expected_structured_output": {
+        "meta": {
+          "schema_version": "1.1.0",
+          "category": "graphic_design",
+          "readiness_status": "needs_clarification",
+          "completeness_score": 22
+        },
+        "project_title": {
+          "field_status": "confirmed",
+          "source_quote": "FinPulse is sponsoring a fintech summit... flyer and some LinkedIn banners",
+          "value": "FinPulse Fintech Summit Flyer & LinkedIn Banners"
+        },
+        "deliverables": {
+          "field_status": "unclear",
+          "source_quote": "a clean, modern flyer and some LinkedIn banners",
+          "value": [
+            { "name": "Print Event Flyer", "quantity": 1, "format": "PDF (Print-Ready)", "duration_or_size": null },
+            { "name": "LinkedIn Promotional Banners", "quantity": null, "format": null, "duration_or_size": null }
+          ]
+        },
+        "budget": { "field_status": "missing", "source_quote": null, "value": null },
+        "deadline": {
+          "field_status": "unclear",
+          "source_quote": "next month... Standard agency turnaround",
+          "value": { "final_due_date": null, "timezone": null, "urgency": "standard", "milestones": [] }
+        },
+        "software_requirements": { "field_status": "missing", "source_quote": null, "value": null }
+      },
+      "simulated_agency_answers": {
+        "deliverables": "1x A5 Flyer (148x210mm + 3mm bleed) + 1x LinkedIn Ad (1200x627) + 1x LinkedIn Cover (1584x396)",
+        "assets": "SVG logo, #0A3D91/#FFFFFF hex, Inter font, final copy & QR PNG ready today",
+        "deadline": "2026-12-23T17:00:00+05:30",
+        "budget": "USD 350 fixed",
+        "software": "Adobe Illustrator (.ai) for flyer + Figma for LinkedIn banners"
+      }
+    },
+    {
+      "test_case_id": "TC-03",
+      "track": "logo_design",
+      "original_message": "New brand onboarding: PawsPure (organic dog treats). Client wants a minimal memorable logo, maybe a dog+leaf vibe? Not childish. Need it quick, send all standard files so we can put it on packaging and their Shopify site. Budget around $250-300.",
+      "expected_missing_or_unclear_fields": [
+        "deliverables.format",
+        "deadline.final_due_date",
+        "software_requirements",
+        "technical_specifications.file_formats",
+        "revision_policy",
+        "acceptance_criteria"
+      ],
+      "must_not_hallucinate": [
+        "3 concepts vs 2 concepts",
+        "exact deadline date",
+        "specific font names"
+      ],
+      "expected_structured_output": {
+        "meta": {
+          "schema_version": "1.1.0",
+          "category": "logo_design",
+          "readiness_status": "needs_clarification",
+          "completeness_score": 41
+        },
+        "project_title": {
+          "field_status": "confirmed",
+          "source_quote": "PawsPure (organic dog treats). Client wants a minimal memorable logo",
+          "value": "PawsPure Brand Logo Design"
+        },
+        "budget": {
+          "field_status": "confirmed",
+          "source_quote": "Budget around $250-300.",
+          "value": { "pricing_model": "fixed", "currency": "USD", "amount_min": 250, "amount_max": 300, "payment_schedule": "tbd" }
+        },
+        "deadline": {
+          "field_status": "unclear",
+          "source_quote": "Need it quick",
+          "value": { "final_due_date": null, "timezone": null, "urgency": "rush", "milestones": [] }
+        },
+        "software_requirements": { "field_status": "missing", "source_quote": "send all standard files", "value": null }
+      },
+      "simulated_agency_answers": {
+        "concepts": "2 initial concepts -> refine 1 -> 4 lockups + 1-page mini spec sheet",
+        "software": "Adobe Illustrator (.ai) + .svg + .eps + transparent .png",
+        "deadline": "2026-12-21T18:00:00-05:00 (America/New_York); concepts Dec 17",
+        "revisions": "2 rounds included, extra USD 45/round"
+      }
+    },
+    {
+      "test_case_id": "TC-04",
+      "track": "social_media_content",
+      "original_message": "Hi! Looking for a social media creator for our B2B SaaS client HireGrid. Need 10 engaging posts this month across LinkedIn and Instagram to boost awareness and demo bookings. Mix of carousels and short videos would be great. Please keep it professional yet witty. Let's start ASAP.",
+      "expected_missing_or_unclear_fields": [
+        "objective.target_audience",
+        "deliverables.split_and_formats",
+        "assets",
+        "deadline.final_due_date",
+        "budget",
+        "software_requirements",
+        "revision_policy",
+        "acceptance_criteria"
+      ],
+      "must_not_hallucinate": [
+        "exact split of carousels vs videos",
+        "monthly retainer dollar figure",
+        "whether creator schedules posts"
+      ],
+      "expected_structured_output": {
+        "meta": {
+          "schema_version": "1.1.0",
+          "category": "social_media_content",
+          "readiness_status": "needs_clarification",
+          "completeness_score": 25
+        },
+        "project_title": {
+          "field_status": "confirmed",
+          "source_quote": "B2B SaaS client HireGrid. Need 10 engaging posts this month across LinkedIn and Instagram",
+          "value": "HireGrid Monthly LinkedIn & Instagram Content Pack (10 Posts)"
+        },
+        "deliverables": {
+          "field_status": "unclear",
+          "source_quote": "10 engaging posts... Mix of carousels and short videos",
+          "value": [{ "name": "LinkedIn/IG Carousels & Short Videos", "quantity": 10, "format": null, "duration_or_size": null }]
+        },
+        "budget": { "field_status": "missing", "source_quote": null, "value": null },
+        "assets": { "field_status": "missing", "source_quote": null, "value": null }
+      },
+      "simulated_agency_answers": {
+        "deliverables": "6x LinkedIn Carousels (5-7 slides, 1080x1350 PDF+PNG) + 4x Vertical Reels (30-40s, 1080x1920 MP4) + Copy Sheet",
+        "assets": "Figma brand kit + 8 Loom UI walkthroughs ready today; royalty-free music only",
+        "budget": "USD 650 fixed (50% Batch 1, 50% Batch 2)",
+        "deadline": "2026-12-26T18:00:00Z (UTC)"
+      }
+    },
+    {
+      "test_case_id": "TC-05",
+      "track": "multi_disciplinary",
+      "original_message": "Urgent drop for KicksLab sneaker launch on Dec 22 (IST). Need 2x 20-sec hype teaser edits (9:16 MP4) and 4x Instagram story promo graphics (1080x1920 PNG). Total budget is INR 22,000 fixed. Must use Premiere Pro and Figma so our in-house team can tweak templates later. Raw sneaker B-roll + brand fonts are in our Drive ready to go. Need someone Agency-Ready.",
+      "expected_missing_or_unclear_fields": [
+        "objective.target_audience",
+        "assets.licensing_responsibility",
+        "deadline.final_due_date (launch date given, asset delivery cutoff missing)",
+        "revision_policy",
+        "acceptance_criteria"
+      ],
+      "must_not_hallucinate": [
+        "delivery date before Dec 22",
+        "number of revision rounds",
+        "music licensing source"
+      ],
+      "expected_structured_output": {
+        "meta": {
+          "schema_version": "1.1.0",
+          "category": "multi_disciplinary",
+          "readiness_status": "needs_clarification",
+          "completeness_score": 68
+        },
+        "deliverables": {
+          "field_status": "confirmed",
+          "source_quote": "2x 20-sec hype teaser edits (9:16 MP4) and 4x Instagram story promo graphics (1080x1920 PNG)",
+          "value": [
+            { "name": "Hype Teaser Video Edit", "quantity": 2, "format": "MP4", "duration_or_size": "20s, 9:16" },
+            { "name": "Instagram Story Promo Graphic", "quantity": 4, "format": "PNG", "duration_or_size": "1080x1920px" }
+          ]
+        },
+        "budget": {
+          "field_status": "confirmed",
+          "source_quote": "Total budget is INR 22,000 fixed.",
+          "value": { "pricing_model": "fixed", "currency": "INR", "amount_min": 22000, "amount_max": null }
+        },
+        "software_requirements": {
+          "field_status": "confirmed",
+          "source_quote": "Must use Premiere Pro and Figma so our in-house team can tweak templates later.",
+          "value": { "source_files_required": true, "required_tools": ["Adobe Premiere Pro", "Figma"] }
+        },
+        "deadline": {
+          "field_status": "unclear",
+          "source_quote": "launch on Dec 22 (IST)",
+          "value": { "final_due_date": null, "timezone": "Asia/Kolkata", "urgency": "rush" }
+        },
+        "revision_policy": { "field_status": "missing", "source_quote": null, "value": null }
+      },
+      "simulated_agency_answers": {
+        "deadline": "2026-12-20T18:00:00+05:30 (48h before Dec 22 launch)",
+        "audio": "Agency provides 2 licensed hip-hop/electronic tracks",
+        "revisions": "2 rush rounds included (6h SLA), extra INR 2,000/round"
+      }
+    }
+  ]
+}

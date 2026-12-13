@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://briefsetu.internal/schemas/project-brief.schema.json",
+  "title": "BRIEFSETUProjectBrief",
+  "description": "Machine-readable schema for BRIEFSETU AI-structured agency project briefs, field grounding statuses, and clarification questions.",
+  "type": "object",
+  "required": [
+    "meta",
+    "project_title",
+    "objective",
+    "description",
+    "scope",
+    "deliverables",
+    "required_skills",
+    "assets",
+    "references",
+    "deadline",
+    "budget",
+    "software_requirements",
+    "technical_specifications",
+    "revision_policy",
+    "acceptance_criteria",
+    "clarification_questions"
+  ],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["schema_version", "category", "readiness_status", "completeness_score"],
+      "properties": {
+        "schema_version": { "type": "string", "const": "1.1.0" },
+        "brief_id": { "type": ["string", "null"] },
+        "agency_id": { "type": ["string", "null"] },
+        "community_id": { "type": ["string", "null"] },
+        "category": {
+          "type": "string",
+          "enum": [
+            "video_editing",
+            "graphic_design",
+            "logo_design",
+            "social_media_content",
+            "multi_disciplinary",
+            "other"
+          ]
+        },
+        "readiness_status": {
+          "type": "string",
+          "enum": ["incomplete_draft", "needs_clarification", "ready_to_publish", "locked"]
+        },
+        "completeness_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "raw_input_text": { "type": ["string", "null"] }
+      }
+    },
+    "project_title": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": { "type": ["string", "null"], "minLength": 3, "maxLength": 140 }
+      }
+    },
+    "objective": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "required": ["goal", "target_audience"],
+          "properties": {
+            "goal": { "type": ["string", "null"] },
+            "target_audience": { "type": ["string", "null"] },
+            "channels": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "description": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": { "type": ["string", "null"] }
+      }
+    },
+    "scope": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "required": ["in_scope"],
+          "properties": {
+            "in_scope": { "type": "array", "items": { "type": "string" } },
+            "out_of_scope": { "type": "array", "items": { "type": "string" } },
+            "assumptions": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "deliverables": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "quantity", "format"],
+            "properties": {
+              "name": { "type": "string" },
+              "quantity": { "type": ["integer", "null"], "minimum": 1 },
+              "format": { "type": ["string", "null"] },
+              "duration_or_size": { "type": ["string", "null"] },
+              "notes": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "required_skills": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "required": ["primary_track", "skill_tags", "minimum_difficulty_level", "require_verified_badge"],
+          "properties": {
+            "primary_track": {
+              "type": "string",
+              "enum": ["video_editing", "graphic_design", "logo_design", "social_media_content", "other"]
+            },
+            "skill_tags": { "type": "array", "items": { "type": "string" } },
+            "minimum_difficulty_level": {
+              "type": "string",
+              "enum": ["beginner", "intermediate", "agency_ready", "senior"]
+            },
+            "require_verified_badge": { "type": "boolean" },
+            "minimum_assessment_score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 }
+          }
+        }
+      }
+    },
+    "assets": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "required": ["client_provided", "freelancer_to_source", "licensing_responsibility"],
+          "properties": {
+            "client_provided": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "status"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "status": { "type": "string", "enum": ["ready", "pending_from_client", "needed"] },
+                  "availability_date": { "type": ["string", "null"] }
+                }
+              }
+            },
+            "freelancer_to_source": { "type": "array", "items": { "type": "string" } },
+            "licensing_responsibility": {
+              "type": "string",
+              "enum": ["agency_pays", "included_in_budget", "royalty_free_only", "tbd"]
+            }
+          }
+        }
+      }
+    },
+    "references": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "title"],
+            "properties": {
+              "type": { "type": "string", "enum": ["url", "file", "style_note", "competitor_example"] },
+              "title": { "type": "string" },
+              "url_or_ref": { "type": ["string", "null"] },
+              "note": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "deadline": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "required": ["final_due_date", "timezone"],
+          "properties": {
+            "final_due_date": { "type": ["string", "null"] },
+            "timezone": { "type": ["string", "null"] },
+            "urgency": { "type": "string", "enum": ["standard", "rush", "flexible"] },
+            "milestones": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["title", "due_date"],
+                "properties": {
+                  "title": { "type": "string" },
+                  "due_date": { "type": "string" },
+                  "deliverable_refs": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "budget": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "required": ["pricing_model", "currency", "amount_min"],
+          "properties": {
+            "pricing_model": {
+              "type": "string",
+              "enum": ["fixed", "hourly", "per_deliverable", "retainer", "tbd"]
+            },
+            "currency": { "type": ["string", "null"] },
+            "amount_min": { "type": ["number", "null"], "minimum": 0 },
+            "amount_max": { "type": ["number", "null"], "minimum": 0 },
+            "payment_schedule": {
+              "type": "string",
+              "enum": ["50_50", "milestone_based", "100_on_completion", "upfront_escrow", "tbd"]
+            }
+          }
+        }
+      }
+    },
+    "software_requirements": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "required": ["source_files_required", "required_tools"],
+          "properties": {
+            "source_files_required": { "type": ["boolean", "null"] },
+            "required_tools": { "type": "array", "items": { "type": "string" } },
+            "version_or_plugin_notes": { "type": ["string", "null"] },
+            "handoff_format": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "technical_specifications": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "properties": {
+            "aspect_ratios": { "type": "array", "items": { "type": "string" } },
+            "dimensions": { "type": ["string", "null"] },
+            "resolution": { "type": ["string", "null"] },
+            "frame_rate": { "type": ["string", "null"] },
+            "color_mode": { "type": ["string", "null"] },
+            "dpi": { "type": ["integer", "null"] },
+            "file_formats": { "type": "array", "items": { "type": "string" } },
+            "captions_or_copy_required": { "type": ["boolean", "null"] },
+            "brand_constraints": {
+              "type": ["object", "null"],
+              "properties": {
+                "primary_colors": { "type": "array", "items": { "type": "string" } },
+                "fonts": { "type": "array", "items": { "type": "string" } },
+                "tone_of_voice": { "type": ["string", "null"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "revision_policy": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "required": ["included_rounds", "out_of_scope_change_policy"],
+          "properties": {
+            "included_rounds": { "type": ["integer", "null"], "minimum": 0 },
+            "feedback_turnaround_hours": { "type": ["integer", "null"], "minimum": 1 },
+            "out_of_scope_change_policy": {
+              "type": "string",
+              "enum": ["hourly_add_on", "fixed_per_round", "new_change_order", "tbd"]
+            }
+          }
+        }
+      }
+    },
+    "acceptance_criteria": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "communication_requirements": {
+      "allOf": [{ "$ref": "#/$defs/groundedField" }],
+      "properties": {
+        "value": {
+          "type": ["object", "null"],
+          "properties": {
+            "primary_channel": {
+              "type": "string",
+              "enum": ["briefsetu_chat", "slack", "email", "whatsapp", "video_call", "tbd"]
+            },
+            "point_of_contact_role": { "type": ["string", "null"] },
+            "check_in_cadence": {
+              "type": "string",
+              "enum": ["async_only", "milestone_updates", "weekly_sync", "tbd"]
+            },
+            "expected_response_sla_hours": { "type": ["integer", "null"], "minimum": 1 }
+          }
+        }
+      }
+    },
+    "clarification_questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["question_id", "priority", "target_field", "question", "why_it_matters"],
+        "properties": {
+          "question_id": { "type": "string" },
+          "priority": { "type": "string", "enum": ["blocking", "important", "nice_to_have"] },
+          "target_field": { "type": "string" },
+          "question": { "type": "string" },
+          "why_it_matters": { "type": "string" },
+          "suggested_options": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "groundedField": {
+      "type": "object",
+      "required": ["field_status", "source_quote", "value"],
+      "properties": {
+        "field_status": {
+          "type": "string",
+          "enum": ["confirmed", "unclear", "missing", "not_applicable"]
+        },
+        "source_quote": { "type": ["string", "null"] },
+        "unclear_reason": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
