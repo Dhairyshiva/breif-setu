@@ -1,311 +1,188 @@
-import type { ClarificationQuestion, ProjectBrief } from './schema';
+import type { ClarificationQuestion, StructuredBriefV2 } from "./schema";
 
-const CREATIVE_CATEGORIES = new Set([
-  'video_editing',
-  'graphic_design',
-  'logo_design',
-  'social_media_content',
-  'multi_disciplinary',
-]);
-
-interface FallbackGapRule {
-  question_id: string;
-  target_field: string;
-  priority: ClarificationQuestion['priority'];
-  isIncomplete: (brief: ProjectBrief) => boolean;
+const FIELD_WEIGHTS: Array<{
+  key: keyof Pick<
+    StructuredBriefV2,
+    | "projectTitle"
+    | "objective"
+    | "projectDescription"
+    | "scopeOfWork"
+    | "deliverables"
+    | "requiredSkills"
+    | "assetsAndResources"
+    | "deadline"
+    | "budget"
+    | "technicalRequirements"
+    | "softwareOrTools"
+    | "revisionPolicy"
+    | "acceptanceCriteria"
+  >;
+  label: string;
+  weight: number;
+  priority: "blocking" | "important" | "nice_to_have";
   question: string;
-  why_it_matters: string;
-}
-
-const FALLBACK_GAP_RULES: FallbackGapRule[] = [
+  suggestedOptions: string[];
+}> = [
   {
-    question_id: 'GAP-01',
-    target_field: 'deliverables',
-    priority: 'blocking',
-    isIncomplete: (b) =>
-      b.deliverables.field_status !== 'confirmed' ||
-      b.deliverables.value.length === 0 ||
-      b.deliverables.value.some((d) => !d.name || d.quantity === null || d.quantity < 1 || !d.format),
-    question: 'How many exact deliverables do you need, and in what final file formats?',
-    why_it_matters: 'Prevents scope disputes over deliverable count and export formats.',
+    key: "projectTitle",
+    label: "Project Title",
+    weight: 5,
+    priority: "important",
+    question: "What concise title should appear on this project brief?",
+    suggestedOptions: [],
   },
   {
-    question_id: 'GAP-02',
-    target_field: 'deadline',
-    priority: 'blocking',
-    isIncomplete: (b) =>
-      b.deadline.field_status !== 'confirmed' ||
-      !b.deadline.value?.final_due_date ||
-      !b.deadline.value?.timezone,
-    question: 'What exact calendar date and timezone is the final delivery due?',
-    why_it_matters: 'Relative timing like "ASAP" or "soon" causes missed delivery expectations.',
+    key: "objective",
+    label: "Objective",
+    weight: 8,
+    priority: "blocking",
+    question: "What is the primary business goal and target audience for this project?",
+    suggestedOptions: ["Product Launch", "Lead Generation", "Brand Awareness"],
   },
   {
-    question_id: 'GAP-03',
-    target_field: 'budget',
-    priority: 'blocking',
-    isIncomplete: (b) =>
-      b.budget.field_status !== 'confirmed' ||
-      !b.budget.value ||
-      b.budget.value.pricing_model === 'tbd' ||
-      !b.budget.value.currency ||
-      b.budget.value.amount_min === null,
-    question: 'What is your approved budget range (or hourly rate) and currency for this scope?',
-    why_it_matters: 'Ensures freelancers can evaluate feasibility before committing.',
+    key: "projectDescription",
+    label: "Project Description",
+    weight: 7,
+    priority: "important",
+    question: "Can you provide a clear summary of the project background and context?",
+    suggestedOptions: [],
   },
   {
-    question_id: 'GAP-04',
-    target_field: 'scope',
-    priority: 'blocking',
-    isIncomplete: (b) =>
-      b.scope.field_status !== 'confirmed' ||
-      !b.scope.value ||
-      b.scope.value.in_scope.length === 0,
-    question: 'Which specific tasks are included in this phase, and what should explicitly be excluded?',
-    why_it_matters: 'Defines clear boundaries and prevents scope creep.',
+    key: "scopeOfWork",
+    label: "Scope of Work",
+    weight: 10,
+    priority: "blocking",
+    question: "Which specific tasks or phases are in scope (and out of scope)?",
+    suggestedOptions: ["Design + Build", "Editing + Color Grading", "Full-Stack MVP"],
   },
   {
-    question_id: 'GAP-05',
-    target_field: 'assets',
-    priority: 'blocking',
-    isIncomplete: (b) =>
-      b.assets.field_status !== 'confirmed' ||
-      !b.assets.value ||
-      b.assets.value.licensing_responsibility === 'tbd' ||
-      (b.assets.value.client_provided.length === 0 &&
-        b.assets.value.freelancer_to_source.length === 0),
-    question: 'Which raw assets (footage, logos, fonts, copy) will your agency provide, and who covers licensing?',
-    why_it_matters: 'Clarifies asset handoff dependencies and stock/font licensing costs.',
+    key: "deliverables",
+    label: "Deliverables",
+    weight: 14,
+    priority: "blocking",
+    question: "What exact final deliverables (quantity, format, files) must be handed over?",
+    suggestedOptions: ["MP4 (1080x1920) + Project File", "Figma + Deployed Next.js App", "SVG + PNG Brand Kit"],
   },
   {
-    question_id: 'GAP-06',
-    target_field: 'software_requirements',
-    priority: 'important',
-    isIncomplete: (b) =>
-      b.software_requirements.field_status !== 'confirmed' &&
-      b.software_requirements.field_status !== 'not_applicable',
-    question: 'Do you require editable source files, and which specific software/version must be used?',
-    why_it_matters: 'Avoids incompatible project file handoffs.',
+    key: "requiredSkills",
+    label: "Required Skills",
+    weight: 6,
+    priority: "important",
+    question: "Which specific skills or specializations must the freelancer have?",
+    suggestedOptions: ["Video Editing", "Next.js & TypeScript", "Motion Graphics", "UI/UX Design"],
   },
   {
-    question_id: 'GAP-08',
-    target_field: 'objective',
-    priority: 'important',
-    isIncomplete: (b) =>
-      b.objective.field_status !== 'confirmed' ||
-      !b.objective.value?.goal ||
-      !b.objective.value?.target_audience,
-    question: 'What is the main campaign goal and who is the target audience?',
-    why_it_matters: 'Aligns creative and technical decisions with business outcomes.',
+    key: "assetsAndResources",
+    label: "Assets & Resources",
+    weight: 9,
+    priority: "important",
+    question: "Which brand assets, footage, or credentials will the agency provide vs. freelancer source?",
+    suggestedOptions: ["Agency provides all raw assets", "Freelancer sources stock assets", "Mixed"],
   },
   {
-    question_id: 'GAP-09',
-    target_field: 'description',
-    priority: 'important',
-    isIncomplete: (b) =>
-      b.description.field_status !== 'confirmed' || !b.description.value?.trim(),
-    question: 'Can you share 2-3 sentences describing the brand, product, and tone for this project?',
-    why_it_matters: 'Gives the freelancer essential context beyond a one-line prompt.',
+    key: "deadline",
+    label: "Deadline",
+    weight: 10,
+    priority: "blocking",
+    question: "What is the exact final due date (YYYY-MM-DD) and timezone?",
+    suggestedOptions: ["2026-12-20", "2026-12-30", "2027-01-15"],
   },
   {
-    question_id: 'GAP-10',
-    target_field: 'revision_policy',
-    priority: 'important',
-    isIncomplete: (b) =>
-      b.revision_policy.field_status !== 'confirmed' ||
-      !b.revision_policy.value ||
-      b.revision_policy.value.included_rounds === null ||
-      b.revision_policy.value.out_of_scope_change_policy === 'tbd',
-    question: 'How many rounds of revisions are included in this budget, and how are extra rounds billed?',
-    why_it_matters: 'Protects both agency and freelancer from unlimited unpaid iterations.',
+    key: "budget",
+    label: "Budget",
+    weight: 10,
+    priority: "blocking",
+    question: "What is the confirmed budget amount, currency, and pricing model (fixed/hourly)?",
+    suggestedOptions: ["$500 USD fixed", "$1,500 USD fixed", "$2,500 USD fixed", "$60/hr hourly"],
   },
   {
-    question_id: 'GAP-11',
-    target_field: 'acceptance_criteria',
-    priority: 'important',
-    isIncomplete: (b) =>
-      b.acceptance_criteria.field_status !== 'confirmed' ||
-      b.acceptance_criteria.value.length === 0,
-    question: 'What specific conditions must the final files meet for your team to approve and sign off?',
-    why_it_matters: 'Replaces subjective feedback with objective sign-off criteria.',
+    key: "technicalRequirements",
+    label: "Technical Requirements",
+    weight: 6,
+    priority: "important",
+    question: "Are there specific technical specs (aspect ratio, resolution, stack, hosting, browser targets)?",
+    suggestedOptions: ["9:16 Vertical 1080x1920", "Next.js + Supabase + Vercel", "Web Responsive (Mobile + Desktop)"],
+  },
+  {
+    key: "softwareOrTools",
+    label: "Software or Tools",
+    weight: 5,
+    priority: "nice_to_have",
+    question: "Are specific software tools or file formats mandatory (e.g. Premiere Pro, Figma, Next.js)?",
+    suggestedOptions: ["Premiere Pro / After Effects", "Figma", "Next.js + TypeScript", "Not Applicable"],
+  },
+  {
+    key: "revisionPolicy",
+    label: "Revision Policy",
+    weight: 5,
+    priority: "important",
+    question: "How many revision rounds are included in this budget?",
+    suggestedOptions: ["2 rounds included", "3 rounds included", "Unlimited minor tweaks"],
+  },
+  {
+    key: "acceptanceCriteria",
+    label: "Acceptance Criteria",
+    weight: 5,
+    priority: "blocking",
+    question: "What measurable criteria define final approval of the work?",
+    suggestedOptions: ["Matches brand guidelines & zero build errors", "Approved 1080p export + source files", "Passes all test cases"],
   },
 ];
 
-const PRIORITY_RANK: Record<ClarificationQuestion['priority'], number> = {
-  blocking: 0,
-  important: 1,
-  nice_to_have: 2,
-};
-
-function isValidIsoDate(value: string | null | undefined): boolean {
-  if (!value) return false;
-  return /^\d{4}-\d{2}-\d{2}/.test(value.trim()) && !Number.isNaN(Date.parse(value));
-}
-
-/**
- * Computes the deterministic 0-100 `completeness_score` per developer-handoff.md Section 2.1.
- */
-export function calculateCompletenessScore(brief: ProjectBrief): number {
+export function evaluateBriefCompleteness(brief: StructuredBriefV2): {
+  completenessScore: number;
+  readinessStatus: StructuredBriefV2["readinessStatus"];
+  missingFields: string[];
+  clarificationQuestions: ClarificationQuestion[];
+} {
   let score = 0;
+  const missingFields: string[] = [];
+  const questions: ClarificationQuestion[] = [];
+  const softwareNA = brief.softwareOrTools.status === "not_applicable";
 
-  if (
-    brief.project_title.field_status === 'confirmed' &&
-    brief.project_title.value &&
-    brief.project_title.value.trim().length >= 3 &&
-    brief.project_title.value.trim().length <= 140
-  ) {
-    score += 5;
-  }
-
-  if (
-    brief.objective.field_status === 'confirmed' &&
-    brief.objective.value?.goal?.trim() &&
-    brief.objective.value?.target_audience?.trim()
-  ) {
-    score += 8;
-  }
-
-  if (brief.description.field_status === 'confirmed' && brief.description.value?.trim()) {
-    score += 7;
-  }
-
-  if (
-    brief.scope.field_status === 'confirmed' &&
-    brief.scope.value &&
-    brief.scope.value.in_scope.length >= 1
-  ) {
-    score += 10;
-  }
-
-  const softwareIsNA = brief.software_requirements.field_status === 'not_applicable';
-  if (
-    brief.deliverables.field_status === 'confirmed' &&
-    brief.deliverables.value.length >= 1 &&
-    brief.deliverables.value.every(
-      (d) => Boolean(d.name?.trim()) && d.quantity !== null && d.quantity >= 1 && Boolean(d.format?.trim())
-    )
-  ) {
-    score += softwareIsNA ? 19 : 14;
-  }
-
-  if (
-    brief.required_skills.field_status === 'confirmed' &&
-    brief.required_skills.value &&
-    brief.required_skills.value.skill_tags.length >= 1
-  ) {
-    score += 6;
-  }
-
-  if (
-    brief.assets.field_status === 'confirmed' &&
-    brief.assets.value &&
-    brief.assets.value.licensing_responsibility !== 'tbd' &&
-    (brief.assets.value.client_provided.length >= 1 ||
-      brief.assets.value.freelancer_to_source.length >= 1)
-  ) {
-    score += 9;
-  }
-
-  if (
-    brief.deadline.field_status === 'confirmed' &&
-    brief.deadline.value &&
-    isValidIsoDate(brief.deadline.value.final_due_date) &&
-    Boolean(brief.deadline.value.timezone?.trim())
-  ) {
-    score += 10;
-  }
-
-  if (
-    brief.budget.field_status === 'confirmed' &&
-    brief.budget.value &&
-    brief.budget.value.pricing_model !== 'tbd' &&
-    Boolean(brief.budget.value.currency?.trim()) &&
-    brief.budget.value.amount_min !== null
-  ) {
-    score += 10;
-  }
-
-  if (!softwareIsNA && brief.software_requirements.field_status === 'confirmed') {
-    score += 5;
-  }
-
-  const isCreativeTrack = CREATIVE_CATEGORIES.has(brief.meta.category);
-  if (
-    (isCreativeTrack && brief.technical_specifications.field_status === 'confirmed') ||
-    (!isCreativeTrack && brief.technical_specifications.field_status === 'not_applicable')
-  ) {
-    score += 6;
-  }
-
-  if (
-    brief.revision_policy.field_status === 'confirmed' &&
-    brief.revision_policy.value &&
-    brief.revision_policy.value.included_rounds !== null &&
-    brief.revision_policy.value.out_of_scope_change_policy !== 'tbd'
-  ) {
-    score += 5;
-  }
-
-  if (
-    brief.acceptance_criteria.field_status === 'confirmed' &&
-    brief.acceptance_criteria.value.length >= 1
-  ) {
-    score += 5;
-  }
-
-  return Math.min(100, Math.max(0, score));
-}
-
-/**
- * Deterministically evaluates completeness, injects missing checklist questions,
- * sorts questions (blocking -> important -> nice_to_have), and sets readiness_status.
- */
-export function evaluateBriefCompleteness(brief: ProjectBrief): ProjectBrief {
-  const questionsByField = new Map<string, ClarificationQuestion>();
-  for (const q of brief.clarification_questions) {
-    if (!questionsByField.has(q.target_field)) {
-      questionsByField.set(q.target_field, q);
+  for (const item of FIELD_WEIGHTS) {
+    const field = brief[item.key];
+    let weight = item.weight;
+    if (item.key === "deliverables" && softwareNA) {
+      weight += 5;
     }
-  }
+    if (item.key === "softwareOrTools" && softwareNA) {
+      continue;
+    }
 
-  for (const rule of FALLBACK_GAP_RULES) {
-    if (rule.isIncomplete(brief) && !questionsByField.has(rule.target_field)) {
-      questionsByField.set(rule.target_field, {
-        question_id: rule.question_id,
-        priority: rule.priority,
-        target_field: rule.target_field,
-        question: rule.question,
-        why_it_matters: rule.why_it_matters,
+    if (field.status === "confirmed" && field.value !== null) {
+      score += weight;
+    } else {
+      missingFields.push(item.key);
+      questions.push({
+        id: `q_${item.key}`,
+        field: item.key,
+        priority: item.priority,
+        question:
+          field.status === "unclear" && field.unclearReason
+            ? `${item.question} (${field.unclearReason})`
+            : item.question,
+        suggestedOptions: item.suggestedOptions,
       });
     }
   }
 
-  const clarification_questions = Array.from(questionsByField.values()).sort(
-    (a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
-  );
+  // Sort blocking -> important -> nice_to_have
+  const order = { blocking: 0, important: 1, nice_to_have: 2 };
+  questions.sort((a, b) => order[a.priority] - order[b.priority]);
 
-  const completeness_score = calculateCompletenessScore(brief);
-  const hasBlocking = clarification_questions.some((q) => q.priority === 'blocking');
-
-  let readiness_status = brief.meta.readiness_status;
-  if (readiness_status !== 'locked') {
-    if (completeness_score === 100 && !hasBlocking) {
-      readiness_status = 'ready_to_publish';
-    } else if (clarification_questions.length > 0) {
-      readiness_status = 'needs_clarification';
-    } else {
-      readiness_status = 'incomplete_draft';
-    }
-  }
+  const clamped = Math.min(100, Math.max(0, score));
+  const readinessStatus: StructuredBriefV2["readinessStatus"] =
+    clamped === 100
+      ? "ready_to_publish"
+      : questions.some((q) => q.priority === "blocking")
+      ? "needs_clarification"
+      : "incomplete_draft";
 
   return {
-    ...brief,
-    meta: {
-      ...brief.meta,
-      schema_version: '1.1.0',
-      completeness_score,
-      readiness_status,
-    },
-    clarification_questions,
+    completenessScore: clamped,
+    readinessStatus,
+    missingFields,
+    clarificationQuestions: questions,
   };
 }

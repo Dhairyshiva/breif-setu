@@ -1,18 +1,48 @@
-import { NextResponse } from 'next/server';
-import { parseJsonRequest } from '@/lib/ai/client';
-import { toErrorResponse } from '@/lib/ai/errors';
-import {
-  refineProjectBrief,
-  RefineBriefInputSchema,
-} from '@/lib/agents/project-structuring';
+import { NextRequest } from "next/server";
+import { requireAuth } from "@/lib/auth/guards";
+import { refineBriefRequestSchema } from "@/lib/agents/project-structuring/schema";
+import { refineProjectBrief } from "@/lib/agents/project-structuring";
+import { ok, fail, handleApiError } from "@/lib/api/response";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const input = await parseJsonRequest(req, RefineBriefInputSchema);
-    const brief = await refineProjectBrief(input);
-    return NextResponse.json({ data: brief }, { status: 200 });
-  } catch (err) {
-    const { status, body } = toErrorResponse(err);
-    return NextResponse.json(body, { status });
+    const auth = await requireAuth(["agency"]);
+    if (auth.error) return auth.error;
+
+    const body = await req.json();
+    const parsed = refineBriefRequestSchema.parse(body);
+
+    const refined = refineProjectBrief(
+      parsed.currentBrief,
+      parsed.clarificationAnswers
+    );
+
+    if (parsed.projectId) {
+      const { data: existing } = await auth.ctx.supabase
+        .from("project_briefs")
+        .select("id, version")
+        .eq("project_id", parsed.projectId)
+        .single();
+
+      if (existing) {
+        const { data: updated, error } = await auth.ctx.supabase
+          .from("project_briefs")
+          .update({
+            version: existing.version + 1,
+            structured_data: refined,
+            approved_by_agency: false,
+          })
+          .eq("project_id", parsed.projectId)
+          .select("*")
+          .single();
+
+        if (error) return fail("BAD_REQUEST", error.message, 400);
+        return ok({ brief: refined, savedBrief: updated });
+      }
+    }
+
+    return ok({ brief: refined, savedBrief: null });
+  } catch (error) {
+    return handleApiError(error);
   }
 }

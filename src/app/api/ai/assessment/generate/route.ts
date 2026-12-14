@@ -1,18 +1,20 @@
-import { NextResponse } from 'next/server';
-import { parseJsonRequest } from '@/lib/ai/client';
-import { toErrorResponse } from '@/lib/ai/errors';
-import {
-  generateSkillAssessment,
-  GenerateAssessmentInputSchema,
-} from '@/lib/agents/skill-assessment';
+import { NextRequest } from "next/server";
+import { requireAuth } from "@/lib/auth/guards";
+import { generateAssessmentInputSchema } from "@/lib/agents/skill-assessment/schema";
+import { generateSkillAssessment } from "@/lib/agents/skill-assessment";
+import { ok, handleApiError } from "@/lib/api/response";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const input = await parseJsonRequest(req, GenerateAssessmentInputSchema);
-    const assessment = await generateSkillAssessment(input);
-    return NextResponse.json({ data: assessment }, { status: 200 });
-  } catch (err) {
-    const { status, body } = toErrorResponse(err);
-    return NextResponse.json(body, { status });
+    const auth = await requireAuth(["agency"]);
+    if (auth.error) return auth.error;
+
+    const body = await req.json();
+    const parsed = generateAssessmentInputSchema.parse(body);
+
+    const generated = await generateSkillAssessment(parsed);
+    return ok(generated);
+  } catch (error) {
+    return handleApiError(error);
   }
 }

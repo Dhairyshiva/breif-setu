@@ -1,18 +1,27 @@
-import { NextResponse } from 'next/server';
-import { parseJsonRequest } from '@/lib/ai/client';
-import { toErrorResponse } from '@/lib/ai/errors';
-import {
-  evaluateSkillSubmission,
-  EvaluateSubmissionInputSchema,
-} from '@/lib/agents/skill-assessment';
+import { NextRequest } from "next/server";
+import { requireAuth } from "@/lib/auth/guards";
+import { evaluateSubmissionInputSchema } from "@/lib/agents/skill-assessment/schema";
+import { evaluateSkillSubmission } from "@/lib/agents/skill-assessment";
+import { ok, handleApiError } from "@/lib/api/response";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const input = await parseJsonRequest(req, EvaluateSubmissionInputSchema);
-    const evaluation = await evaluateSkillSubmission(input);
-    return NextResponse.json({ data: evaluation }, { status: 200 });
-  } catch (err) {
-    const { status, body } = toErrorResponse(err);
-    return NextResponse.json(body, { status });
+    const auth = await requireAuth();
+    if (auth.error) return auth.error;
+
+    const body = await req.json();
+    const parsed = evaluateSubmissionInputSchema.parse(body);
+
+    const evaluation = await evaluateSkillSubmission({
+      questions: parsed.questions,
+      rubric: parsed.rubric,
+      answers: parsed.answers,
+      passingThreshold: parsed.passingThreshold,
+      disputed: parsed.disputed,
+    });
+
+    return ok(evaluation);
+  } catch (error) {
+    return handleApiError(error);
   }
 }

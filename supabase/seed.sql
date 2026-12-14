@@ -1,0 +1,22 @@
+-- Example seed script for BriefSetu (run after at least one user exists in public.users)
+-- Usage: replace :creator_uuid with an existing user UUID from public.users
+
+-- Example community
+-- insert into public.communities (slug, name, description, category, is_public, created_by)
+-- values ('nextjs-architects', 'Next.js Architects', 'Full-stack TypeScript and Next.js builders', 'engineering', true, ':creator_uuid');
+
+-- Example assessment
+-- insert into public.assessments (title, description, skill_tags, difficulty, passing_score, questions, created_by, is_published)
+-- values (
+--   'TypeScript & Next.js Fundamentals',
+--   'Core assessment for full-stack Next.js freelancers',
+--   array['TypeScript', 'Next.js', 'React'],
+--   'intermediate',
+--   70,
+--   '[
+--     {"id":"q1","type":"mcq","prompt":"Which directive marks a React Server Component as a Client Component?","options":["use server","use client","use browser"],"correctAnswer":"use client","points":50},
+--     {"id":"q2","type":"mcq","prompt":"Which HTTP status code indicates an unauthenticated request?","options":["401","403","404"],"correctAnswer":"401","points":50}
+--   ]'::jsonb,
+--   ':creator_uuid',
+--   true
+-- );
