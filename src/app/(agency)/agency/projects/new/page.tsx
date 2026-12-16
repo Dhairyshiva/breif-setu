@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2, FileText, Film, Image as ImageIcon, Paperclip, Sparkles, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ErrorState, SuccessBanner } from "@/components/shared/StatusState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +15,7 @@ export default function CreateProjectPage() {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
+  const [rawFiles, setRawFiles] = useState<Array<{ id: string; file: File; previewUrl?: string }>>([]);
   const [freelancers, setFreelancers] = useState<any[]>([]);
   const [assigneeId, setAssigneeId] = useState("");
   const [generating, setGenerating] = useState(false);
@@ -188,6 +189,17 @@ export default function CreateProjectPage() {
       if (!pRes.ok) throw new Error(pJson?.error?.message ?? "Failed to create project.");
       const projectId = pJson.data.id;
 
+      // 1b. Upload supporting attachments linked to the new project
+      for (const item of rawFiles) {
+        const fd = new FormData();
+        fd.append("file", item.file);
+        await fetch(`/api/projects/${projectId}/attachments`, {
+          method: "POST",
+          credentials: "include",
+          body: fd,
+        }).catch(() => null);
+      }
+
       // 2. Save Structured Brief
       const bRes = await fetch(`/api/projects/${projectId}/brief`, {
         method: "PUT",
@@ -310,6 +322,65 @@ export default function CreateProjectPage() {
                   onChange={(e) => setNotes(e.target.value)}
                   required
                 />
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
+                    <Paperclip className="h-3.5 w-3.5" /> Supporting Materials (Photos, Videos, Documents, PDFs)
+                  </span>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50">
+                    <Upload className="h-3.5 w-3.5" /> Attach Files
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*,video/*,.pdf,.doc,.docx,.txt,.md"
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = e.target.files;
+                        if (!files) return;
+                        const next = Array.from(files).map((f) => ({
+                          id: `${Date.now()}-${f.name}`,
+                          file: f,
+                          previewUrl: f.type.startsWith("image/") ? URL.createObjectURL(f) : undefined,
+                        }));
+                        setRawFiles((prev) => [...prev, ...next]);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+                {rawFiles.length > 0 && (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {rawFiles.map((rf) => (
+                      <div
+                        key={rf.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {rf.previewUrl ? (
+                            <img src={rf.previewUrl} alt={rf.file.name} className="h-8 w-8 rounded object-cover shrink-0" />
+                          ) : rf.file.type.startsWith("video/") ? (
+                            <Film className="h-4 w-4 text-teal-600 shrink-0" />
+                          ) : rf.file.type.startsWith("image/") ? (
+                            <ImageIcon className="h-4 w-4 text-indigo-600 shrink-0" />
+                          ) : (
+                            <FileText className="h-4 w-4 text-slate-600 shrink-0" />
+                          )}
+                          <span className="truncate font-medium text-slate-800">{rf.file.name}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setRawFiles((prev) => prev.filter((x) => x.id !== rf.id))}
+                          className="rounded p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          title="Remove"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               <Button type="submit" disabled={generating}>
                 <Sparkles className="h-4 w-4" />

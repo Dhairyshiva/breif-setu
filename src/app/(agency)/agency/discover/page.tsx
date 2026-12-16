@@ -207,6 +207,9 @@ export default function AgencyDiscoverFreelancersPage() {
   const [query, setQuery] = useState("");
   const [invited, setInvited] = useState<string | null>(null);
   const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteStatusMap, setInviteStatusMap] = useState<
+    Record<string, "idle" | "inviting" | "invited" | "failed">
+  >({});
   const [talentList, setTalentList] = useState<Array<(typeof TALENT)[number] & { isReal?: boolean }>>(TALENT);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
@@ -249,7 +252,11 @@ export default function AgencyDiscoverFreelancersPage() {
   }, []);
 
   const handleInvite = async (t: (typeof TALENT)[number] & { isReal?: boolean }) => {
+    const current = inviteStatusMap[t.id];
+    if (current === "inviting" || current === "invited") return;
+
     setInviteError(null);
+    setInviteStatusMap((prev) => ({ ...prev, [t.id]: "inviting" }));
     try {
       let projectId = activeProjectId;
       if (!projectId) {
@@ -264,29 +271,46 @@ export default function AgencyDiscoverFreelancersPage() {
           projectId = pJson?.data?.id ?? null;
           if (projectId) setActiveProjectId(projectId);
         } else if (pRes.status === 401 || pRes.status === 403) {
+          setInviteStatusMap((prev) => ({ ...prev, [t.id]: "failed" }));
           setInviteError("Please sign in as an Agency to send real project invitations.");
+          return;
+        } else {
+          setInviteStatusMap((prev) => ({ ...prev, [t.id]: "failed" }));
+          setInviteError(`Could not create project for ${t.name}.`);
           return;
         }
       }
 
       if (projectId && t.isReal) {
-        await fetch(`/api/projects/${projectId}/assign`, {
+        const assignRes = await fetch(`/api/projects/${projectId}/assign`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ freelancerId: t.id }),
         });
+        if (!assignRes.ok) {
+          setInviteStatusMap((prev) => ({ ...prev, [t.id]: "failed" }));
+          setInviteError(`Failed to assign ${t.name} to project.`);
+          return;
+        }
       }
       if (projectId) {
-        await fetch(`/api/projects/${projectId}/messages`, {
+        const msgRes = await fetch(`/api/projects/${projectId}/messages`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content: `Project invitation sent to ${t.name} (${t.role}).` }),
         });
+        if (!msgRes.ok) {
+          setInviteStatusMap((prev) => ({ ...prev, [t.id]: "failed" }));
+          setInviteError(`Failed to send invitation message to ${t.name}.`);
+          return;
+        }
       }
+      setInviteStatusMap((prev) => ({ ...prev, [t.id]: "invited" }));
       setInvited(t.name);
     } catch {
+      setInviteStatusMap((prev) => ({ ...prev, [t.id]: "failed" }));
       setInviteError(`Failed to send invitation to ${t.name}.`);
     }
   };
@@ -425,13 +449,41 @@ export default function AgencyDiscoverFreelancersPage() {
                     <span className="flex items-center gap-1 text-xs text-slate-500">
                       <MapPin className="h-3.5 w-3.5" /> {t.location}
                     </span>
-                    <Button
-                      size="sm"
-                      className="bg-indigo-600 hover:bg-indigo-700"
-                      onClick={() => handleInvite(t)}
-                    >
-                      Invite to Project
-                    </Button>
+                    {(() => {
+                      const status = inviteStatusMap[t.id] ?? "idle";
+                      if (status === "invited") {
+                        return (
+                          <Button
+                            size="sm"
+                            disabled
+                            className="bg-emerald-600 text-white opacity-100 cursor-default"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Invited
+                          </Button>
+                        );
+                      }
+                      if (status === "failed") {
+                        return (
+                          <Button
+                            size="sm"
+                            className="bg-rose-600 hover:bg-rose-700 text-white"
+                            onClick={() => handleInvite(t)}
+                          >
+                            Invitation Failed — Retry
+                          </Button>
+                        );
+                      }
+                      return (
+                        <Button
+                          size="sm"
+                          disabled={status === "inviting"}
+                          className="bg-indigo-600 hover:bg-indigo-700"
+                          onClick={() => handleInvite(t)}
+                        >
+                          {status === "inviting" ? "Inviting..." : "Invite to Project"}
+                        </Button>
+                      );
+                    })()}
                   </div>
                 </CardContent>
               </Card>

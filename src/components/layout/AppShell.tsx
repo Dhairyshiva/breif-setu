@@ -5,12 +5,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
+  BarChart3,
   Bell,
   Briefcase,
   Building2,
   CheckSquare,
   Compass,
-  FileText,
   FolderKanban,
   LayoutDashboard,
   Menu,
@@ -44,13 +44,12 @@ const FREELANCER_NAV: NavItem[] = [
 
 const AGENCY_NAV: NavItem[] = [
   { label: "Dashboard", href: "/agency/dashboard", icon: LayoutDashboard },
-  { label: "Agency Profile", href: "/agency/profile", icon: Building2 },
   { label: "Find Freelancers", href: "/agency/discover", icon: Users },
-  { label: "Assignments", href: "/agency/freelancers", icon: Briefcase },
   { label: "Create Project", href: "/agency/projects/new", icon: PlusCircle },
   { label: "AI Brief Editor", href: "/agency/projects/proj-1/brief", icon: Sparkles },
-  { label: "Communities", href: "/agency/communities", icon: FileText },
-  { label: "Missing Info Alerts", href: "/agency/notifications", icon: Bell },
+  { label: "Assignments", href: "/agency/freelancers", icon: Briefcase },
+  { label: "Collaborator Progress", href: "/agency/progress", icon: BarChart3 },
+  { label: "Manage Community", href: "/agency/communities", icon: Building2 },
   { label: "Messages", href: "/agency/messages", icon: MessageSquare },
 ];
 
@@ -217,10 +216,23 @@ export function AppShell({
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {role === "agency" && (
+                <Link
+                  href="/agency/profile"
+                  title="Agency Profile"
+                  className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-cyan-400/60 bg-slate-900 shadow-xs transition-transform hover:scale-105"
+                >
+                  <img
+                    src="/briefsetu-logo.jpg"
+                    alt="Agency Profile"
+                    className="h-full w-full object-cover"
+                  />
+                </Link>
+              )}
               <Link
-                href={role === "agency" ? "/agency/notifications" : "/freelancer/dashboard"}
+                href={role === "agency" ? "/agency/progress" : "/freelancer/dashboard"}
                 className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-[#111d31] text-slate-200 hover:bg-slate-800"
-                title="Notifications"
+                title={role === "agency" ? "Collaborator Progress" : "Notifications"}
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
