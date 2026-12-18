@@ -24,7 +24,6 @@ import {
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
-import { AiBriefAssistant } from "@/components/shared/AiBriefAssistant";
 import { clearDemoSession, getDemoRole, loadDemoState, resetDemoState, type DemoRole } from "@/lib/demo/store";
 
 interface NavItem {
@@ -278,7 +277,6 @@ export function AppShell({
           {children}
         </main>
       </div>
-      <AiBriefAssistant />
     </div>
   );
 }
