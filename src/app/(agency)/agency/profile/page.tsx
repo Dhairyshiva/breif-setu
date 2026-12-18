@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Building2, CheckCircle2, Edit3, FolderKanban, Globe, Mail, MapPin, RefreshCw, Save, Users, X } from "lucide-react";
+import { Building2, Camera, CheckCircle2, Edit3, FolderKanban, Globe, Mail, MapPin, RefreshCw, Save, Trash2, Users, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ErrorState, LoadingState, SuccessBanner } from "@/components/shared/StatusState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +20,11 @@ export default function AgencyProfilePage() {
   const [location, setLocation] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [logoUrl, setLogoUrl] = useState<string>("/briefsetu-logo.jpg");
+  const [logoZoom, setLogoZoom] = useState<number>(1);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoMsg, setLogoMsg] = useState<string | null>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [snapshot, setSnapshot] = useState<any>(null);
 
@@ -44,6 +49,7 @@ export default function AgencyProfilePage() {
         setLocation(ap.location);
         setWebsiteUrl(ap.websiteUrl);
         setContactEmail(ap.contactEmail);
+        setLogoUrl(ap.logoUrl || "/briefsetu-logo.jpg");
         setProjects(ds.projects);
         setSnapshot(ap);
         setLoading(false);
@@ -58,6 +64,7 @@ export default function AgencyProfilePage() {
         const me = await meRes.json();
         const p = me?.data?.profile;
         setContactEmail(me?.data?.email ?? "");
+        setLogoUrl(me?.data?.avatarUrl || "/briefsetu-logo.jpg");
         const loaded = {
           name: p?.company_name || me?.data?.fullName || "My Agency",
           tagline: p?.tagline || "",
@@ -157,6 +164,84 @@ export default function AgencyProfilePage() {
     }
   };
 
+  const handleLogoUpload = async (file: File) => {
+    setError(null);
+    setLogoMsg(null);
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image file (PNG, JPG, WebP, GIF, or SVG).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Logo image must be 5 MB or smaller.");
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      if (getDemoRole()) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "/briefsetu-logo.jpg");
+          const ds = loadDemoState();
+          ds.agencyProfile = { ...ds.agencyProfile, logoUrl: dataUrl };
+          saveDemoState(ds);
+          setLogoUrl(dataUrl);
+          setLogoMsg("Agency logo updated in demo workspace.");
+          setUploadingLogo(false);
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/agencies/logo", {
+        method: "POST",
+        credentials: "include",
+        body: fd,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error?.message ?? "Logo upload failed.");
+      }
+      setLogoUrl(json?.data?.avatarUrl || "/briefsetu-logo.jpg");
+      setLogoMsg("Agency logo uploaded and saved across your workspace.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload agency logo.");
+    } finally {
+      if (!getDemoRole()) setUploadingLogo(false);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    setError(null);
+    setLogoMsg(null);
+    setUploadingLogo(true);
+    try {
+      if (getDemoRole()) {
+        const ds = loadDemoState();
+        ds.agencyProfile = { ...ds.agencyProfile, logoUrl: "/briefsetu-logo.jpg" };
+        saveDemoState(ds);
+        setLogoUrl("/briefsetu-logo.jpg");
+        setLogoMsg("Reverted to default BriefSetu emblem.");
+        return;
+      }
+      const res = await fetch("/api/agencies/logo", {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json?.error?.message ?? "Could not remove logo.");
+      }
+      setLogoUrl("/briefsetu-logo.jpg");
+      setLogoMsg("Custom agency logo removed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to remove agency logo.");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
   return (
     <AppShell
       role="agency"
@@ -190,16 +275,42 @@ export default function AgencyProfilePage() {
       ) : (
         <div className="space-y-6 max-w-4xl">
           {saved && <SuccessBanner message="Agency profile updated and saved." />}
+          {logoMsg && <SuccessBanner message={logoMsg} />}
           {error && <ErrorState message={error} onRetry={loadProfile} />}
 
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div className="flex items-center gap-3.5">
-                <img
-                  src="/briefsetu-logo.jpg"
-                  alt={name || "Agency Logo"}
-                  className="h-14 w-14 rounded-full object-cover border-2 border-indigo-500/40"
-                />
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="relative group shrink-0">
+                  <div className="h-16 w-16 rounded-full overflow-hidden border-2 border-indigo-500/40 bg-slate-900">
+                    <img
+                      src={logoUrl || "/briefsetu-logo.jpg"}
+                      alt={name || "Agency Logo"}
+                      style={{ transform: `scale(${logoZoom})` }}
+                      className="h-full w-full object-cover transition-transform"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                    disabled={uploadingLogo}
+                    title="Upload or change agency logo"
+                    className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-white shadow-md hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                  </button>
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleLogoUpload(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     {name || "Your Agency"}
@@ -208,6 +319,40 @@ export default function AgencyProfilePage() {
                     </Badge>
                   </CardTitle>
                   <p className="text-xs text-slate-500">{tagline || "No specialization tagline set"}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => logoInputRef.current?.click()}
+                      disabled={uploadingLogo}
+                      className="h-7 px-2.5 text-xs"
+                    >
+                      <Camera className="h-3 w-3" /> {uploadingLogo ? "Uploading..." : "Change Logo"}
+                    </Button>
+                    {logoUrl && logoUrl !== "/briefsetu-logo.jpg" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleRemoveLogo}
+                        disabled={uploadingLogo}
+                        className="h-7 px-2.5 text-xs text-rose-500 border-rose-500/30 hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="h-3 w-3" /> Remove
+                      </Button>
+                    )}
+                    <label className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                      Crop zoom
+                      <input
+                        type="range"
+                        min={1}
+                        max={1.8}
+                        step={0.1}
+                        value={logoZoom}
+                        onChange={(e) => setLogoZoom(Number(e.target.value))}
+                        className="w-16 accent-indigo-500"
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
               {!isEditing && (

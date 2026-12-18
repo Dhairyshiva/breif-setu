@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Briefcase, CheckCircle2, Clock, MapPin, Search, Star } from "lucide-react";
+import { Briefcase, CheckCircle2, Clock, MapPin, Search, Star, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { EmptyState, SuccessBanner } from "@/components/shared/StatusState";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getDemoRole, loadDemoState, saveDemoState } from "@/lib/demo/store";
 
 const CATEGORIES = [
   "All",
@@ -18,6 +19,11 @@ const CATEGORIES = [
   "Mobile App",
   "AI & Automation",
 ];
+
+const PROJECT_THEMES = CATEGORIES.filter((c) => c !== "All").concat([
+  "Brand Campaign",
+  "Custom Theme",
+]);
 
 const TALENT = [
   {
@@ -211,9 +217,25 @@ export default function AgencyDiscoverFreelancersPage() {
     Record<string, "idle" | "inviting" | "invited" | "failed">
   >({});
   const [talentList, setTalentList] = useState<Array<(typeof TALENT)[number] & { isReal?: boolean }>>(TALENT);
+  const [projects, setProjects] = useState<Array<{ id: string; title: string }>>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [inviteModalTalent, setInviteModalTalent] = useState<((typeof TALENT)[number] & { isReal?: boolean }) | null>(null);
+  const [selectedTheme, setSelectedTheme] = useState<string>("Website Making");
+  const [customTheme, setCustomTheme] = useState<string>("");
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [invitedThemesMap, setInvitedThemesMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    if (getDemoRole()) {
+      const ds = loadDemoState();
+      setProjects(ds.projects.map((p) => ({ id: p.id, title: p.title })));
+      if (ds.projects.length > 0) {
+        setActiveProjectId(ds.projects[0].id);
+        setSelectedProjectId(ds.projects[0].id);
+      }
+      return;
+    }
+
     fetch("/api/freelancers", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
@@ -245,31 +267,80 @@ export default function AgencyDiscoverFreelancersPage() {
       .then((json) => {
         const rows = json?.data;
         if (Array.isArray(rows) && rows.length > 0) {
+          setProjects(rows.map((r: any) => ({ id: r.id, title: r.title })));
           setActiveProjectId(rows[0].id);
+          setSelectedProjectId(rows[0].id);
         }
       })
       .catch(() => null);
   }, []);
 
-  const handleInvite = async (t: (typeof TALENT)[number] & { isReal?: boolean }) => {
+  const openInviteModal = (t: (typeof TALENT)[number] & { isReal?: boolean }) => {
+    const current = inviteStatusMap[t.id];
+    if (current === "inviting" || current === "invited") return;
+    const defaultTheme =
+      t.category && t.category !== "All" && PROJECT_THEMES.includes(t.category)
+        ? t.category
+        : "Website Making";
+    setSelectedTheme(defaultTheme);
+    setCustomTheme("");
+    setSelectedProjectId(activeProjectId ?? "__new__");
+    setInviteModalTalent(t);
+  };
+
+  const handleInvite = async (
+    t: (typeof TALENT)[number] & { isReal?: boolean },
+    themeLabel: string,
+    targetProjectId: string | null,
+  ) => {
     const current = inviteStatusMap[t.id];
     if (current === "inviting" || current === "invited") return;
 
+    setInviteModalTalent(null);
     setInviteError(null);
     setInviteStatusMap((prev) => ({ ...prev, [t.id]: "inviting" }));
     try {
-      let projectId = activeProjectId;
+      if (getDemoRole()) {
+        const ds = loadDemoState();
+        const projTitle =
+          ds.projects.find((p) => p.id === targetProjectId)?.title ??
+          `${themeLabel} Collaboration with ${t.name}`;
+        ds.notifications.unshift({
+          id: `notif-${Date.now()}`,
+          type: "project_invite",
+          title: `Invitation sent to ${t.name}`,
+          description: `Project Theme: ${themeLabel} • Project: ${projTitle}`,
+          createdAt: new Date().toISOString(),
+          read: false,
+          requiresResponse: false,
+          responseStatus: "info",
+        });
+        saveDemoState(ds);
+        setInvitedThemesMap((prev) => ({ ...prev, [t.id]: themeLabel }));
+        setInviteStatusMap((prev) => ({ ...prev, [t.id]: "invited" }));
+        setInvited(`${t.name} (Theme: ${themeLabel})`);
+        return;
+      }
+
+      let projectId = targetProjectId && targetProjectId !== "__new__" ? targetProjectId : null;
       if (!projectId) {
         const pRes = await fetch("/api/projects", {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: `Collaboration with ${t.name}`, status: "open" }),
+          body: JSON.stringify({
+            title: `${themeLabel} — ${t.name}`,
+            category: themeLabel,
+            status: "open",
+          }),
         });
         if (pRes.ok) {
           const pJson = await pRes.json();
           projectId = pJson?.data?.id ?? null;
-          if (projectId) setActiveProjectId(projectId);
+          if (projectId) {
+            setActiveProjectId(projectId);
+            setProjects((prev) => [{ id: projectId!, title: `${themeLabel} — ${t.name}` }, ...prev]);
+          }
         } else if (pRes.status === 401 || pRes.status === 403) {
           setInviteStatusMap((prev) => ({ ...prev, [t.id]: "failed" }));
           setInviteError("Please sign in as an Agency to send real project invitations.");
@@ -299,7 +370,9 @@ export default function AgencyDiscoverFreelancersPage() {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: `Project invitation sent to ${t.name} (${t.role}).` }),
+          body: JSON.stringify({
+            content: `Project invitation sent to ${t.name} (${t.role}). Project Theme: ${themeLabel}.`,
+          }),
         });
         if (!msgRes.ok) {
           setInviteStatusMap((prev) => ({ ...prev, [t.id]: "failed" }));
@@ -307,8 +380,9 @@ export default function AgencyDiscoverFreelancersPage() {
           return;
         }
       }
+      setInvitedThemesMap((prev) => ({ ...prev, [t.id]: themeLabel }));
       setInviteStatusMap((prev) => ({ ...prev, [t.id]: "invited" }));
-      setInvited(t.name);
+      setInvited(`${t.name} (Theme: ${themeLabel})`);
     } catch {
       setInviteStatusMap((prev) => ({ ...prev, [t.id]: "failed" }));
       setInviteError(`Failed to send invitation to ${t.name}.`);
@@ -451,15 +525,21 @@ export default function AgencyDiscoverFreelancersPage() {
                     </span>
                     {(() => {
                       const status = inviteStatusMap[t.id] ?? "idle";
+                      const invitedTheme = invitedThemesMap[t.id];
                       if (status === "invited") {
                         return (
-                          <Button
-                            size="sm"
-                            disabled
-                            className="bg-emerald-600 text-white opacity-100 cursor-default"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Invited
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {invitedTheme && (
+                              <Badge variant="blue">Theme: {invitedTheme}</Badge>
+                            )}
+                            <Button
+                              size="sm"
+                              disabled
+                              className="bg-emerald-600 text-white opacity-100 cursor-default"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Invited
+                            </Button>
+                          </div>
                         );
                       }
                       if (status === "failed") {
@@ -467,7 +547,7 @@ export default function AgencyDiscoverFreelancersPage() {
                           <Button
                             size="sm"
                             className="bg-rose-600 hover:bg-rose-700 text-white"
-                            onClick={() => handleInvite(t)}
+                            onClick={() => openInviteModal(t)}
                           >
                             Invitation Failed — Retry
                           </Button>
@@ -478,7 +558,7 @@ export default function AgencyDiscoverFreelancersPage() {
                           size="sm"
                           disabled={status === "inviting"}
                           className="bg-indigo-600 hover:bg-indigo-700"
-                          onClick={() => handleInvite(t)}
+                          onClick={() => openInviteModal(t)}
                         >
                           {status === "inviting" ? "Inviting..." : "Invite to Project"}
                         </Button>
@@ -488,6 +568,108 @@ export default function AgencyDiscoverFreelancersPage() {
                 </CardContent>
               </Card>
             ))}
+          </div>
+        )}
+
+        {inviteModalTalent && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+            <Card className="w-full max-w-md border border-indigo-500/30 shadow-2xl">
+              <CardContent className="p-6 space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Invite {inviteModalTalent.name}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Select the project theme and target project so the freelancer sees exact context.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInviteModalTalent(null)}
+                    className="rounded-lg p-1 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Project Theme / Category
+                  </label>
+                  <select
+                    value={selectedTheme}
+                    onChange={(e) => setSelectedTheme(e.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    {PROJECT_THEMES.map((theme) => (
+                      <option key={theme} value={theme}>
+                        {theme}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedTheme === "Custom Theme" && (
+                  <div>
+                    <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Specify Custom Theme
+                    </label>
+                    <Input
+                      className="mt-1.5"
+                      value={customTheme}
+                      onChange={(e) => setCustomTheme(e.target.value)}
+                      placeholder="e.g., 3D Product Motion Reel"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Associate with Project
+                  </label>
+                  <select
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId(e.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                    <option value="__new__">+ Create New Project for this Theme</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setInviteModalTalent(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                    onClick={() => {
+                      const finalTheme =
+                        selectedTheme === "Custom Theme"
+                          ? customTheme.trim() || "Custom Project"
+                          : selectedTheme;
+                      handleInvite(
+                        inviteModalTalent,
+                        finalTheme,
+                        selectedProjectId || null,
+                      );
+                    }}
+                  >
+                    Send Invitation
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>

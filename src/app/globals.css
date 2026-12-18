@@ -107,10 +107,19 @@ body {
 
 /* Shared surfaces follow the selected color theme. */
 .workspace-shell { background-color: var(--canvas) !important; color: var(--ink); }
-.workspace-shell header { background-color: color-mix(in srgb, var(--canvas) 90%, transparent) !important; border-color: var(--line) !important; }
+.workspace-shell header { background-color: color-mix(in srgb, var(--canvas) 92%, transparent) !important; border-color: var(--line) !important; }
 .workspace-shell aside > div,
 .workspace-shell [class*="bg-[#0b1322]"] { background-color: var(--sidebar-surface) !important; }
 .workspace-shell aside { border-color: var(--line) !important; }
+html[data-theme="light"] .workspace-shell aside .text-white { color: #0f172a !important; }
+html[data-theme="light"] .workspace-shell aside .text-cyan-300 { color: #1d4ed8 !important; }
+html[data-theme="light"] .workspace-shell aside .text-slate-300 { color: #334155 !important; }
+html[data-theme="light"] .workspace-shell aside .bg-\[\#17375c\] { background-color: #1d4ed8 !important; color: #ffffff !important; }
+html[data-theme="light"] .workspace-shell aside .bg-\[\#17375c\] .text-cyan-300 { color: #ffffff !important; }
+html[data-theme="light"] .workspace-shell aside a.bg-\[\#17375c\] { color: #ffffff !important; }
+html[data-theme="light"] .workspace-shell aside .border-slate-800 { border-color: var(--line) !important; }
+html[data-theme="light"] .landing-page header .text-white { color: #0f172a !important; }
+html[data-theme="light"] .landing-page header img { border-color: #cbd5e1 !important; }
 .workspace-shell .bg-white { background-color: var(--surface) !important; }
 .workspace-shell .bg-slate-50,
 .workspace-shell .bg-stone-50,

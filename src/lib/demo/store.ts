@@ -12,6 +12,7 @@ export interface DemoState {
     location: string;
     websiteUrl: string;
     contactEmail: string;
+    logoUrl?: string;
   };
   freelancerProfile: {
     name: string;
@@ -109,7 +110,8 @@ export function createInitialDemoState(): DemoState {
       teamSize: "12 members (Demo)",
       location: "Remote / Demo",
       websiteUrl: "https://demo.briefsetu.local",
-      contactEmail: "demo-agency@briefsetu.local",
+      contactEmail: "breifsetu@gmail.com",
+      logoUrl: "/briefsetu-logo.jpg",
     },
     freelancerProfile: {
       name: "Demo Freelancer (Aarav)",

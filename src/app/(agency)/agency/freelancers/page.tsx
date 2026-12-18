@@ -303,57 +303,69 @@ export default function AgencyFreelancersPage() {
               <CardTitle>Create Project Assignment</CardTitle>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleCreateAssignment} className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-5">
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => {
-                      selectedProjectRef.current = e.target.value;
-                      setSelectedProjectId(e.target.value);
-                    }}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    <option value="">Select project...</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>{p.title}</option>
-                    ))}
-                  </select>
-                  <Input
-                    placeholder="Assignment title"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    required
-                  />
-                  <select
-                    value={assigneeId}
-                    onChange={(e) => setAssigneeId(e.target.value)}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    <option value="">Assign freelancer...</option>
-                    {freelancers.map((f) => (
-                      <option key={f.user_id} value={f.user_id}>
-                        {f.users?.full_name || f.users?.email}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="flex gap-2">
+              <form onSubmit={handleCreateAssignment} className="space-y-4">
+                <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
+                  <div className="min-w-0">
+                    <label className="mb-1 block text-xs font-medium text-slate-600">Project</label>
                     <select
-                      value={priority}
-                      onChange={(e) => setPriority(e.target.value as any)}
-                      className="rounded-lg border border-slate-200 px-2 py-2 text-sm"
+                      value={selectedProjectId}
+                      onChange={(e) => {
+                        selectedProjectRef.current = e.target.value;
+                        setSelectedProjectId(e.target.value);
+                      }}
+                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
                     >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                      <option value="urgent">Urgent</option>
+                      <option value="">Select project...</option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>{p.title}</option>
+                      ))}
                     </select>
-                    <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
                   </div>
-                  <Button type="submit" disabled={!selectedProjectId}>
-                    <Plus className="h-4 w-4" /> Create
-                  </Button>
+                  <div className="min-w-0">
+                    <label className="mb-1 block text-xs font-medium text-slate-600">Assignment Title</label>
+                    <Input
+                      placeholder="Assignment title"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="mb-1 block text-xs font-medium text-slate-600">Freelancer</label>
+                    <select
+                      value={assigneeId}
+                      onChange={(e) => setAssigneeId(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                    >
+                      <option value="">Assign freelancer...</option>
+                      {freelancers.map((f) => (
+                        <option key={f.user_id} value={f.user_id}>
+                          {f.users?.full_name || f.users?.email}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 min-w-0">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">Priority</label>
+                      <select
+                        value={priority}
+                        onChange={(e) => setPriority(e.target.value as any)}
+                        className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm"
+                      >
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                        <option value="urgent">Urgent</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">Deadline</label>
+                      <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                    </div>
+                  </div>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
                   <Input
                     placeholder="Deliverables (comma-separated)"
                     value={deliverablesInput}
@@ -365,12 +377,19 @@ export default function AgencyFreelancersPage() {
                     onChange={(e) => setEvaluationCriteria(e.target.value)}
                   />
                 </div>
-                <Textarea
-                  rows={2}
-                  placeholder="Full assignment description & responsibilities..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
+                <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                  <div className="flex-1">
+                    <Textarea
+                      rows={2}
+                      placeholder="Full assignment description & responsibilities..."
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                    />
+                  </div>
+                  <Button type="submit" disabled={!selectedProjectId} className="shrink-0 h-10 px-5">
+                    <Plus className="h-4 w-4" /> Create Assignment
+                  </Button>
+                </div>
               </form>
             </CardContent>
           </Card>

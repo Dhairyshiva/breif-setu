@@ -11,9 +11,26 @@ export interface ProjectAttachment {
   url: string;
   uploadedAt: string;
   uploadedBy: string;
+  approvalStatus?: "pending" | "approved" | "rejected";
 }
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
+const ALLOWED_MIME_PREFIXES = ["image/", "video/"];
+const ALLOWED_EXACT_MIMES = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain",
+  "text/markdown",
+]);
+
+function isAllowedMime(mime: string) {
+  if (!mime) return true;
+  return (
+    ALLOWED_MIME_PREFIXES.some((p) => mime.startsWith(p)) ||
+    ALLOWED_EXACT_MIMES.has(mime)
+  );
+}
 
 export async function GET(
   _req: NextRequest,
@@ -89,6 +106,13 @@ export async function POST(
     if (file.size > MAX_FILE_BYTES) {
       return fail("BAD_REQUEST", "File exceeds 25 MB limit.", 400);
     }
+    if (!isAllowedMime(file.type)) {
+      return fail(
+        "BAD_REQUEST",
+        `Unsupported file type (${file.type}). Upload images, videos, PDFs, or documents.`,
+        400
+      );
+    }
 
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const objectPath = `${projectId}/${Date.now()}-${safeName}`;
@@ -118,6 +142,7 @@ export async function POST(
       url: signed?.signedUrl ?? "",
       uploadedAt: new Date().toISOString(),
       uploadedBy: fullName || email,
+      approvalStatus: "pending",
     };
 
     const { data: existingBrief } = await supabase
@@ -201,6 +226,53 @@ export async function DELETE(
 
     if (error) return fail("BAD_REQUEST", error.message, 400);
     return ok({ removed: true, attachmentId });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const auth = await requireAuth(["agency"]);
+    if (auth.error) return auth.error;
+
+    const { id: projectId } = await context.params;
+    const { attachmentId, approvalStatus } = await req.json();
+    if (!attachmentId || !["pending", "approved", "rejected"].includes(approvalStatus)) {
+      return fail("BAD_REQUEST", "Valid attachmentId and approvalStatus are required.", 400);
+    }
+
+    const { supabase } = auth.ctx;
+    const { data: brief } = await supabase
+      .from("project_briefs")
+      .select("structured_data")
+      .eq("project_id", projectId)
+      .single();
+
+    if (!brief) return fail("NOT_FOUND", "Project brief not found.", 404);
+
+    const existing: ProjectAttachment[] = Array.isArray(brief.structured_data?.attachments)
+      ? brief.structured_data.attachments
+      : [];
+    const nextAttachments = existing.map((a) =>
+      a.id === attachmentId ? { ...a, approvalStatus } : a
+    );
+
+    const { error } = await supabase
+      .from("project_briefs")
+      .update({
+        structured_data: {
+          ...(brief.structured_data ?? {}),
+          attachments: nextAttachments,
+        },
+      })
+      .eq("project_id", projectId);
+
+    if (error) return fail("BAD_REQUEST", error.message, 400);
+    return ok({ attachmentId, approvalStatus });
   } catch (error) {
     return handleApiError(error);
   }

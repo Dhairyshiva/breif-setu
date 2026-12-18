@@ -24,7 +24,8 @@ import {
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
-import { clearDemoSession, getDemoRole, loadDemoState, resetDemoState, setDemoSession, type DemoRole } from "@/lib/demo/store";
+import { AiBriefAssistant } from "@/components/shared/AiBriefAssistant";
+import { clearDemoSession, getDemoRole, loadDemoState, resetDemoState, type DemoRole } from "@/lib/demo/store";
 
 interface NavItem {
   label: string;
@@ -72,7 +73,7 @@ function SidebarNavLinks({
             href={item.href}
             onClick={onNavigate}
             className={cn(
-              "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[12px] font-medium transition-all",
+              "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-medium transition-all whitespace-nowrap",
               active
                 ? "bg-[#17375c] text-white shadow-sm shadow-blue-950/30"
                 : "text-slate-300 hover:bg-[#15243a] hover:text-white"
@@ -104,6 +105,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [demoRole, setDemoRole] = useState<DemoRole | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [agencyLogo, setAgencyLogo] = useState<string>("/briefsetu-logo.jpg");
   const navItems = role === "freelancer" ? FREELANCER_NAV : AGENCY_NAV;
 
   useEffect(() => {
@@ -112,6 +114,7 @@ export function AppShell({
     if (activeDemo) {
       const ds = loadDemoState();
       setUnreadCount(ds.notifications.filter((n) => !n.read).length);
+      if (ds.agencyProfile.logoUrl) setAgencyLogo(ds.agencyProfile.logoUrl);
       return;
     }
     fetch("/api/notifications", { credentials: "include", cache: "no-store" })
@@ -122,7 +125,16 @@ export function AppShell({
         }
       })
       .catch(() => null);
-  }, []);
+
+    if (role === "agency") {
+      fetch("/api/auth/me", { credentials: "include", cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (j?.data?.avatarUrl) setAgencyLogo(j.data.avatarUrl);
+        })
+        .catch(() => null);
+    }
+  }, [role]);
 
   const handleSignOut = async () => {
     clearDemoSession();
@@ -154,13 +166,9 @@ export function AppShell({
       </div>
 
       <div className="border-t border-slate-800 pt-4 px-2 space-y-2">
-        <Link
-          href={role === "freelancer" ? "/agency/dashboard" : "/freelancer/dashboard"}
-          className="flex items-center justify-between rounded-xl border border-slate-700 bg-[#111d31] px-3 py-2.5 text-[11px] font-medium text-slate-300 hover:bg-[#19263a] transition-colors"
-        >
-          <span>Switch to {role === "freelancer" ? "Client / Agency" : "Freelancer"}</span>
-          <span className="text-cyan-300">→</span>
-        </Link>
+        <div className="rounded-xl border border-slate-800/80 bg-[#111d31]/60 px-3 py-2 text-[11px] text-slate-400">
+          Role: <span className="font-semibold text-cyan-300">{role === "agency" ? "Agency Account" : "Freelancer Account"}</span>
+        </div>
         <button
           type="button"
           onClick={handleSignOut}
@@ -223,7 +231,7 @@ export function AppShell({
                   className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-cyan-400/60 bg-slate-900 shadow-xs transition-transform hover:scale-105"
                 >
                   <img
-                    src="/briefsetu-logo.jpg"
+                    src={agencyLogo}
                     alt="Agency Profile"
                     className="h-full w-full object-cover"
                   />
@@ -254,17 +262,6 @@ export function AppShell({
                 <button
                   type="button"
                   onClick={() => {
-                    const next: DemoRole = demoRole === "agency" ? "freelancer" : "agency";
-                    setDemoSession(next);
-                    router.push(next === "agency" ? "/agency/dashboard" : "/freelancer/dashboard");
-                  }}
-                  className="rounded border border-amber-400/40 px-2 py-0.5 font-medium hover:bg-amber-500/20 cursor-pointer"
-                >
-                  Switch to Demo {demoRole === "agency" ? "Freelancer" : "Agency"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
                     resetDemoState();
                     window.location.reload();
                   }}
@@ -281,6 +278,7 @@ export function AppShell({
           {children}
         </main>
       </div>
+      <AiBriefAssistant />
     </div>
   );
 }

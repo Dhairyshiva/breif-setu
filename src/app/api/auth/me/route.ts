@@ -16,11 +16,18 @@ export async function GET() {
       .eq("user_id", ctx.userId)
       .single();
 
+    const { data: userRow } = await ctx.supabase
+      .from("users")
+      .select("avatar_url")
+      .eq("id", ctx.userId)
+      .single();
+
     return ok({
       id: ctx.userId,
       email: ctx.email,
       fullName: ctx.fullName,
       role: ctx.role,
+      avatarUrl: userRow?.avatar_url ?? null,
       profile: roleProfile ?? null,
     });
   } catch (error) {
