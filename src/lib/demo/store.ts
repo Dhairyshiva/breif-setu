@@ -93,6 +93,42 @@ export interface DemoState {
     text: string;
     time: string;
   }>;
+  communities?: Array<{
+    id: string;
+    name: string;
+    category: string;
+    description: string;
+    is_public: boolean;
+    unreadCount?: number;
+    members: Array<{ id: string; name: string; role: string; email: string }>;
+  }>;
+  communityMessages?: Array<{
+    id: string;
+    communityId: string;
+    senderName: string;
+    senderRole: "agency" | "freelancer";
+    content: string;
+    isAnnouncement?: boolean;
+    attachmentName?: string;
+    attachmentUrl?: string;
+    attachmentMime?: string;
+    createdAt: string;
+  }>;
+  assessmentSubmissions?: Array<{
+    id: string;
+    assessmentId: string;
+    assessmentTitle: string;
+    freelancerName: string;
+    freelancerEmail: string;
+    skillsEvaluated: string[];
+    status: "invited" | "not_started" | "in_progress" | "submitted" | "under_review" | "passed" | "not_passed";
+    submittedAt?: string;
+    timeTakenMinutes?: number;
+    score?: number;
+    aiFeedback?: string;
+    reviewerComments?: string;
+    submissionText?: string;
+  }>;
 }
 
 const DEMO_STORAGE_KEY = "briefsetu_demo_state_v1";
@@ -308,7 +344,92 @@ export function loadDemoState(): DemoState {
       localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(fresh));
       return fresh;
     }
-    return JSON.parse(raw) as DemoState;
+    const parsed = JSON.parse(raw) as DemoState;
+    if (!parsed.communities) {
+      parsed.communities = [
+        {
+          id: "demo-com-1",
+          name: "Video & Motion Creators Guild",
+          category: "video",
+          description: "Short-form reels, Premiere Pro editors, and brand storytelling specialists.",
+          is_public: true,
+          unreadCount: 2,
+          members: [
+            { id: "m1", name: "Demo Studio (Admin)", role: "Agency Admin", email: "breifsetu@gmail.com" },
+            { id: "m2", name: "Aarav Mehta", role: "Video & Full-Stack Specialist", email: "aarav@demo.local" },
+            { id: "m3", name: "Rohan Verma", role: "Motion & Reels Editor", email: "rohan@demo.local" },
+          ],
+        },
+        {
+          id: "demo-com-2",
+          name: "UI/UX & Product Design Hub",
+          category: "design",
+          description: "Design systems, Figma prototypes, and SaaS landing page specialists.",
+          is_public: true,
+          unreadCount: 0,
+          members: [
+            { id: "m1", name: "Demo Studio (Admin)", role: "Agency Admin", email: "breifsetu@gmail.com" },
+            { id: "m4", name: "Priya Sharma", role: "Senior UI/UX Designer", email: "priya@demo.local" },
+          ],
+        },
+      ];
+    }
+    if (!parsed.communityMessages) {
+      parsed.communityMessages = [
+        {
+          id: "cm-1",
+          communityId: "demo-com-1",
+          senderName: "Demo Studio (Northstar)",
+          senderRole: "agency",
+          content: "Welcome to the Video & Motion Creators Guild! Please complete our Reels Editing Assessment before picking up Q1 client briefs.",
+          isAnnouncement: true,
+          createdAt: new Date(Date.now() - 3600_000 * 3).toISOString(),
+        },
+        {
+          id: "cm-2",
+          communityId: "demo-com-1",
+          senderName: "Rohan Verma",
+          senderRole: "freelancer",
+          content: "Excited to be here! I just uploaded my Premiere Pro color-grading sample.",
+          createdAt: new Date(Date.now() - 3600_000).toISOString(),
+        },
+      ];
+    }
+    if (!parsed.assessmentSubmissions) {
+      parsed.assessmentSubmissions = [
+        {
+          id: "sub-1",
+          assessmentId: "demo-asm-1",
+          assessmentTitle: "Next.js & AI Brief Practical Assessment",
+          freelancerName: "Aarav Mehta",
+          freelancerEmail: "aarav@demo.local",
+          skillsEvaluated: ["Next.js", "TypeScript", "API Integration"],
+          status: "submitted",
+          submittedAt: new Date().toISOString(),
+          timeTakenMinutes: 38,
+          score: 88,
+          aiFeedback: "Strong structured brief parsing and clean TypeScript error handling. Recommend verifying edge-case timeout retries.",
+          reviewerComments: "",
+          submissionText: "Implemented structured brief validator with Zod + fallback deterministic parser and documented acceptance criteria.",
+        },
+        {
+          id: "sub-2",
+          assessmentId: "demo-asm-1",
+          assessmentTitle: "Next.js & AI Brief Practical Assessment",
+          freelancerName: "Priya Sharma",
+          freelancerEmail: "priya@demo.local",
+          skillsEvaluated: ["Next.js", "UI/UX Systems"],
+          status: "passed",
+          submittedAt: new Date(Date.now() - 86400_000).toISOString(),
+          timeTakenMinutes: 42,
+          score: 94,
+          aiFeedback: "Excellent responsive hierarchy and accessible form states.",
+          reviewerComments: "Approved for immediate client project assignment.",
+          submissionText: "Delivered responsive two-panel brief editor layout with full light/dark theme contrast.",
+        },
+      ];
+    }
+    return parsed;
   } catch {
     return createInitialDemoState();
   }

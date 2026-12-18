@@ -2,23 +2,61 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, Circle, FolderKanban, RefreshCw, Users } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Award,
+  Building2,
+  FolderKanban,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { InviteFreelancerPopover } from "@/components/shared/InviteFreelancerPopover";
 import { MetricCard } from "@/components/shared/MetricCard";
-import { ErrorState, LoadingState } from "@/components/shared/StatusState";
+import { ErrorState, LoadingState, SuccessBanner } from "@/components/shared/StatusState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { getDemoRole, loadDemoState } from "@/lib/demo/store";
-import type { CollaboratorProgressSummary } from "@/app/api/collaborators/progress/route";
 import type { Project } from "@/types";
 
+interface CommunityItem {
+  id: string;
+  name: string;
+  category: string;
+  created_at?: string;
+}
+
+interface AssessmentItem {
+  id: string;
+  title: string;
+  is_published?: boolean;
+  created_at?: string;
+}
+
+interface ActivityItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  href: string;
+  badge: string;
+  variant: "default" | "blue" | "warning" | "success";
+}
+
 export default function AgencyDashboard() {
+  const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [collaborators, setCollaborators] = useState<CollaboratorProgressSummary[]>([]);
+  const [assessments, setAssessments] = useState<AssessmentItem[]>([]);
+  const [freelancerCount, setFreelancerCount] = useState(0);
+  const [pendingSubmissions, setPendingSubmissions] = useState(0);
+  const [recentFreelancerActivity, setRecentFreelancerActivity] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [inviteNotice, setInviteNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async (isRefresh = false) => {
@@ -26,60 +64,103 @@ export default function AgencyDashboard() {
     else setLoading(true);
     setError(null);
     try {
-      const projs = await api.getProjects();
-      setProjects(projs);
-
       if (getDemoRole()) {
         const ds = loadDemoState();
-        const completed = ds.assignments.filter((a) => a.lifecycleStatus === "completed").length;
-        const total = ds.assignments.length;
-        const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-        setCollaborators([
-          {
-            collaboratorId: "demo-freelancer",
-            collaboratorName: ds.freelancerProfile.name,
-            collaboratorEmail: "demo-freelancer@briefsetu.local",
-            headline: ds.freelancerProfile.headline,
-            totalAssigned: total,
-            completedCount: completed,
-            pendingCount: total - completed,
-            completionPercentage: pct,
-            progressStatus: pct === 100 ? "Completed" : "In Progress",
-            checklist: ds.assignments.map((a) => ({
+        setCommunities([
+          { id: "demo-com-1", name: "Northstar Design & Frontend Guild (Demo)", category: "design" },
+        ]);
+        const mappedProjects: Project[] = ds.projects.map((p) => {
+          const done = ds.assignments.filter((a) => a.lifecycleStatus === "completed").length;
+          const total = ds.assignments.length;
+          return {
+            id: p.id,
+            title: p.title,
+            agencyName: p.agencyName,
+            status: p.status === "completed" ? "completed" : p.status === "draft" ? "draft" : "active",
+            progress: total > 0 ? Math.round((done / total) * 100) : 0,
+            dueDate: p.dueDate,
+            brief: {
+              overview: p.overview,
+              objectives: p.objectives,
+              deliverables: p.deliverables,
+              timeline: p.dueDate,
+              missingFields: p.missingFields,
+            },
+            tasks: ds.assignments.map((a) => ({
               id: a.id,
-              projectId: a.projectId,
-              projectTitle: a.projectTitle,
-              assignmentId: a.id,
-              assignmentTitle: a.title,
-              requirement: a.description,
+              title: a.title,
               completed: a.lifecycleStatus === "completed",
-              status: a.lifecycleStatus,
+              priority: a.priority === "urgent" ? "high" : a.priority,
+              assignee: a.assigneeName,
               dueDate: a.deadline,
             })),
-            missingItems: ds.missingInfo
-              .filter((m) => m.status === "open")
-              .map((m) => ({
-                id: m.id,
-                projectId: m.projectId,
-                projectTitle: m.projectTitle,
-                assignmentTitle: m.assignmentTitle ?? "Brief Requirement",
-                field: m.field,
-                reason: m.whyRequired,
-              })),
-          },
-        ]);
-      } else {
-        const cRes = await fetch("/api/collaborators/progress", {
-          credentials: "include",
-          cache: "no-store",
+          };
         });
-        if (cRes.ok) {
-          const cJson = await cRes.json();
-          setCollaborators(cJson?.data ?? []);
-        }
+        setProjects(mappedProjects);
+        setAssessments(ds.assessments.map((a) => ({ id: a.id, title: a.title, is_published: true })));
+        setFreelancerCount(4);
+        setPendingSubmissions(
+          ds.assignments.filter(
+            (a) => a.lifecycleStatus === "submitted" || a.lifecycleStatus === "under_review"
+          ).length
+        );
+        setRecentFreelancerActivity(
+          ds.assignments.slice(0, 4).map((a) => ({
+            id: a.id,
+            title: `${a.assigneeName} — ${a.title}`,
+            subtitle: `${a.projectTitle} • Due ${a.deadline}`,
+            href: `/agency/projects/${a.projectId}`,
+            badge: a.lifecycleStatus.replace("_", " "),
+            variant: a.lifecycleStatus === "completed" ? "success" : "blue",
+          }))
+        );
+        return;
+      }
+
+      const [projs, comRes, asmRes, frRes, revRes] = await Promise.all([
+        api.getProjects(),
+        fetch("/api/communities", { credentials: "include", cache: "no-store" }),
+        fetch("/api/assessments", { credentials: "include", cache: "no-store" }),
+        fetch("/api/freelancers", { credentials: "include", cache: "no-store" }),
+        fetch("/api/reviews", { credentials: "include", cache: "no-store" }),
+      ]);
+
+      setProjects(projs);
+
+      if (comRes.ok) {
+        const cJson = await comRes.json();
+        setCommunities(cJson?.data ?? []);
+      }
+      if (asmRes.ok) {
+        const aJson = await asmRes.json();
+        setAssessments(aJson?.data ?? []);
+      }
+      if (frRes.ok) {
+        const fJson = await frRes.json();
+        const rows = fJson?.data ?? [];
+        setFreelancerCount(rows.length);
+      }
+      if (revRes.ok) {
+        const rJson = await revRes.json();
+        const reviews = rJson?.data ?? [];
+        const pending = reviews.filter(
+          (r: any) =>
+            r.lifecycleStatus === "submitted" || r.lifecycleStatus === "under_review"
+        );
+        setPendingSubmissions(pending.length);
+        setRecentFreelancerActivity(
+          reviews.slice(0, 4).map((r: any) => ({
+            id: r.id,
+            title: `${r.assigneeName || "Freelancer"} — ${r.title}`,
+            subtitle: `${r.projectTitle || "Project"}`,
+            href: `/agency/projects/${r.projectId}`,
+            badge: String(r.lifecycleStatus || "active").replace("_", " "),
+            variant: r.lifecycleStatus === "approved" || r.lifecycleStatus === "completed" ? "success" : "warning",
+          }))
+        );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to refresh agency dashboard.");
+      setError(err instanceof Error ? err.message : "Failed to load agency overview.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -90,141 +171,203 @@ export default function AgencyDashboard() {
     loadData(false);
   }, [loadData]);
 
+  const activeProjects = projects.filter((p) => p.status !== "completed");
+  const attentionProjects = projects.filter(
+    (p) => p.brief?.missingFields && p.brief.missingFields.length > 0
+  );
+
   return (
     <AppShell
       role="agency"
       title="Agency Dashboard"
-      subtitle="Collaborator Checklists, AI Briefs & Talent Pipeline"
+      subtitle="Overview of your communities, assessments, active projects, and talent pipeline"
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => loadData(true)} disabled={refreshing}>
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             {refreshing ? "Refreshing..." : "Refresh"}
           </Button>
-          <Link href="/agency/projects/new">
-            <Button size="sm">Create Project</Button>
-          </Link>
+          <InviteFreelancerPopover onInvited={(msg) => setInviteNotice(msg)} />
         </div>
       }
     >
-      {error && <ErrorState message={error} onRetry={() => loadData(true)} />}
       {loading ? (
         <LoadingState rows={4} />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <MetricCard label="Active Projects" value={projects.length} hint="Live workspace" icon={FolderKanban} />
-            <MetricCard label="Active Collaborators" value={collaborators.length} hint="Individual checklists" icon={Users} />
+          {inviteNotice && <SuccessBanner message={inviteNotice} />}
+          {error && <ErrorState message={error} onRetry={() => loadData(true)} />}
+
+          {/* Primary KPI Overview */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <MetricCard
-              label="Completed Requirements"
-              value={collaborators.reduce((acc, c) => acc + c.completedCount, 0)}
-              hint="Across collaborators"
-              icon={CheckCircle2}
+              label="Communities"
+              value={communities.length}
+              hint="Active talent groups"
+              icon={Building2}
             />
             <MetricCard
-              label="Pending Requirements"
-              value={collaborators.reduce((acc, c) => acc + c.pendingCount, 0)}
-              hint="Tracked per person"
+              label="Freelancers"
+              value={freelancerCount}
+              hint="Verified in network"
+              icon={Users}
+            />
+            <MetricCard
+              label="Active Assessments"
+              value={assessments.length}
+              hint="Skill evaluations"
               icon={Award}
+            />
+            <MetricCard
+              label="Pending Reviews"
+              value={pendingSubmissions}
+              hint="Submissions awaiting review"
+              icon={AlertCircle}
+            />
+            <MetricCard
+              label="Active Projects"
+              value={activeProjects.length}
+              hint="Currently in delivery"
+              icon={FolderKanban}
+            />
+            <MetricCard
+              label="Needs Attention"
+              value={attentionProjects.length}
+              hint="Missing info or review"
+              icon={Sparkles}
             />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2 items-stretch">
-            {/* Collaborator-wise Missing Information & Individual Checklists */}
-            <Card className="flex flex-col">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Collaborator Checklists &amp; Missing Info</CardTitle>
-                <Link href="/agency/progress" className="text-xs font-medium text-blue-600 hover:underline">
-                  Progress Graphs →
+          {/* Quick Actions */}
+          <Card>
+            <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">Quick Actions</p>
+                <p className="text-xs text-slate-500">
+                  Follow the agency workflow: Community → Assessment → Brief → Project
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/agency/communities">
+                  <Button size="sm" variant="outline">
+                    <Plus className="h-3.5 w-3.5" /> New Community
+                  </Button>
+                </Link>
+                <Link href="/agency/assessments">
+                  <Button size="sm" variant="outline">
+                    <Award className="h-3.5 w-3.5" /> Create Assessment
+                  </Button>
+                </Link>
+                <Link href="/agency/projects/new">
+                  <Button size="sm" variant="outline">
+                    <FolderKanban className="h-3.5 w-3.5" /> Create Project
+                  </Button>
+                </Link>
+                <Link href={`/agency/projects/${projects[0]?.id ?? "proj-1"}/brief`}>
+                  <Button size="sm">
+                    <Sparkles className="h-3.5 w-3.5" /> Open AI Brief Editor
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Compact Activity Feeds & Attention Items */}
+          <div className="grid gap-6 lg:grid-cols-3">
+            {/* Projects Requiring Attention */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-3">
+                <CardTitle className="text-base">Projects Requiring Attention</CardTitle>
+                <Link href="/agency/projects" className="text-xs font-medium text-indigo-400 hover:underline">
+                  All Projects
                 </Link>
               </CardHeader>
-              <CardContent className="space-y-4 flex-1">
-                {collaborators.length === 0 ? (
-                  <p className="text-sm text-slate-500">
-                    No collaborator assignments yet. Create a project and assign a freelancer to see their checklist.
+              <CardContent className="space-y-2.5">
+                {attentionProjects.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center">
+                    All active projects are on track with complete briefs.
                   </p>
                 ) : (
-                  collaborators.map((c) => (
-                    <div key={c.collaboratorId} className="rounded-xl border border-slate-200 p-4 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h4 className="text-sm font-semibold text-slate-900">{c.collaboratorName}</h4>
-                          <p className="text-xs text-slate-500">
-                            {c.completedCount}/{c.totalAssigned} requirements completed
-                          </p>
-                        </div>
-                        <Badge variant={c.completionPercentage === 100 ? "success" : "blue"}>
-                          {c.completionPercentage}% • {c.progressStatus}
+                  attentionProjects.slice(0, 4).map((p) => (
+                    <Link
+                      key={p.id}
+                      href={`/agency/projects/${p.id}`}
+                      className="block rounded-xl border border-slate-200/70 p-3 hover:border-indigo-400/50 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-slate-900 truncate">{p.title}</p>
+                        <Badge variant="warning">
+                          {p.brief?.missingFields?.length
+                            ? `${p.brief.missingFields.length} missing`
+                            : "In Review"}
                         </Badge>
                       </div>
-
-                      <div className="space-y-1.5">
-                        {c.checklist.map((item) => (
-                          <div key={item.id} className="flex items-start gap-2 text-xs">
-                            {item.completed ? (
-                              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                            ) : (
-                              <Circle className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
-                            )}
-                            <div className="min-w-0">
-                              <span className={item.completed ? "line-through text-slate-400" : "text-slate-800 font-medium"}>
-                                {item.assignmentTitle}
-                              </span>
-                              <span className="text-slate-500"> ({item.projectTitle})</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      {c.missingItems.length > 0 && (
-                        <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs space-y-1">
-                          <p className="font-semibold text-amber-900">
-                            Missing for {c.collaboratorName}:
-                          </p>
-                          {c.missingItems.map((m) => (
-                            <p key={m.id} className="text-amber-800">
-                              • <strong>{m.field}</strong> ({m.assignmentTitle}): {m.reason}
-                            </p>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Due {p.dueDate} • {p.tasks[0]?.assignee || "Awaiting assignment"}
+                      </p>
+                    </Link>
                   ))
                 )}
               </CardContent>
             </Card>
 
-            {/* AI Project Briefs */}
-            <Card className="flex flex-col">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>AI Project Briefs</CardTitle>
-                <Link href="/agency/projects/new" className="text-xs font-medium text-blue-600 hover:underline">
-                  New brief →
+            {/* Recent Community Activity */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-3">
+                <CardTitle className="text-base">Recent Community Activity</CardTitle>
+                <Link href="/agency/communities" className="text-xs font-medium text-indigo-400 hover:underline">
+                  Open Groups
                 </Link>
               </CardHeader>
-              <CardContent className="grid gap-3 flex-1">
-                {projects.length === 0 ? (
-                  <p className="text-sm text-slate-500">No projects created yet.</p>
+              <CardContent className="space-y-2.5">
+                {communities.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center">
+                    No communities yet. Create your first talent group to get started.
+                  </p>
                 ) : (
-                  projects.map((p) => (
-                    <div key={p.id} className="flex flex-col justify-between rounded-lg border border-slate-200 p-4">
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-sm font-semibold text-slate-900 truncate">{p.title}</h4>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <Badge variant={p.status === "active" ? "success" : "default"}>{p.status}</Badge>
-                            <Badge variant="blue">{p.progress}%</Badge>
-                          </div>
-                        </div>
-                        <p className="mt-1.5 text-xs text-slate-500 line-clamp-2">{p.brief.overview}</p>
+                  communities.slice(0, 4).map((c) => (
+                    <Link
+                      key={c.id}
+                      href={`/agency/communities?id=${c.id}`}
+                      className="flex items-center justify-between rounded-xl border border-slate-200/70 p-3 hover:border-indigo-400/50 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 truncate">{c.name}</p>
+                        <p className="text-xs text-slate-500 capitalize">{c.category} community</p>
                       </div>
-                      <div className="mt-3 flex items-center justify-between pt-2 border-t border-slate-100">
-                        <span className="text-[11px] text-slate-500">Due: {p.dueDate}</span>
-                        <Link href={`/agency/projects/${p.id}/brief`} className="text-xs font-medium text-blue-600 hover:underline">
-                          Open AI Brief →
-                        </Link>
+                      <ArrowRight className="h-4 w-4 text-slate-400 shrink-0" />
+                    </Link>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Recent Freelancer Activity */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-3">
+                <CardTitle className="text-base">Recent Freelancer Activity</CardTitle>
+                <Link href="/agency/assessments" className="text-xs font-medium text-indigo-400 hover:underline">
+                  Assessments
+                </Link>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {recentFreelancerActivity.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center">
+                    No recent freelancer submissions or assignment updates yet.
+                  </p>
+                ) : (
+                  recentFreelancerActivity.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="block rounded-xl border border-slate-200/70 p-3 hover:border-indigo-400/50 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-slate-900 truncate">{item.title}</p>
+                        <Badge variant={item.variant}>{item.badge}</Badge>
                       </div>
-                    </div>
+                      <p className="mt-1 text-xs text-slate-500 truncate">{item.subtitle}</p>
+                    </Link>
                   ))
                 )}
               </CardContent>

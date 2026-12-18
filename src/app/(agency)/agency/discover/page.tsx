@@ -519,7 +519,7 @@ export default function AgencyDiscoverFreelancersPage() {
                     ))}
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                  <div className="relative flex items-center justify-between pt-2 border-t border-slate-100">
                     <span className="flex items-center gap-1 text-xs text-slate-500">
                       <MapPin className="h-3.5 w-3.5" /> {t.location}
                     </span>
@@ -564,112 +564,103 @@ export default function AgencyDiscoverFreelancersPage() {
                         </Button>
                       );
                     })()}
+
+                    {inviteModalTalent?.id === t.id && (
+                      <div className="absolute right-0 bottom-full z-40 mb-2 w-80 rounded-xl border border-indigo-500/40 bg-slate-900/95 p-4 text-slate-100 shadow-2xl backdrop-blur-xl space-y-3">
+                        <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2">
+                          <div>
+                            <h4 className="text-xs font-bold text-white">
+                              Invite {inviteModalTalent.name}
+                            </h4>
+                            <p className="text-[11px] text-slate-400">
+                              Pick project theme &amp; target project
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setInviteModalTalent(null)}
+                            className="rounded p-1 text-slate-400 hover:text-white"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                            Project Theme / Category
+                          </label>
+                          <select
+                            value={selectedTheme}
+                            onChange={(e) => setSelectedTheme(e.target.value)}
+                            className="mt-1 h-8 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            {PROJECT_THEMES.map((theme) => (
+                              <option key={theme} value={theme}>
+                                {theme}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {selectedTheme === "Custom Theme" && (
+                          <Input
+                            className="h-8 text-xs"
+                            value={customTheme}
+                            onChange={(e) => setCustomTheme(e.target.value)}
+                            placeholder="Custom theme (e.g. 3D Product Reel)"
+                          />
+                        )}
+
+                        <div>
+                          <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                            Associate with Project
+                          </label>
+                          <select
+                            value={selectedProjectId}
+                            onChange={(e) => setSelectedProjectId(e.target.value)}
+                            className="mt-1 h-8 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            {projects.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.title}
+                              </option>
+                            ))}
+                            <option value="__new__">+ Create New Project for Theme</option>
+                          </select>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setInviteModalTalent(null)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                            onClick={() => {
+                              const finalTheme =
+                                selectedTheme === "Custom Theme"
+                                  ? customTheme.trim() || "Custom Project"
+                                  : selectedTheme;
+                              handleInvite(
+                                inviteModalTalent,
+                                finalTheme,
+                                selectedProjectId || null,
+                              );
+                            }}
+                          >
+                            Send Invitation
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
             ))}
-          </div>
-        )}
-
-        {inviteModalTalent && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-            <Card className="w-full max-w-md border border-indigo-500/30 shadow-2xl">
-              <CardContent className="p-6 space-y-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      Invite {inviteModalTalent.name}
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Select the project theme and target project so the freelancer sees exact context.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setInviteModalTalent(null)}
-                    className="rounded-lg p-1 text-slate-400 hover:text-slate-700"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Project Theme / Category
-                  </label>
-                  <select
-                    value={selectedTheme}
-                    onChange={(e) => setSelectedTheme(e.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    {PROJECT_THEMES.map((theme) => (
-                      <option key={theme} value={theme}>
-                        {theme}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {selectedTheme === "Custom Theme" && (
-                  <div>
-                    <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Specify Custom Theme
-                    </label>
-                    <Input
-                      className="mt-1.5"
-                      value={customTheme}
-                      onChange={(e) => setCustomTheme(e.target.value)}
-                      placeholder="e.g., 3D Product Motion Reel"
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Associate with Project
-                  </label>
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId(e.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))}
-                    <option value="__new__">+ Create New Project for this Theme</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setInviteModalTalent(null)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white"
-                    onClick={() => {
-                      const finalTheme =
-                        selectedTheme === "Custom Theme"
-                          ? customTheme.trim() || "Custom Project"
-                          : selectedTheme;
-                      handleInvite(
-                        inviteModalTalent,
-                        finalTheme,
-                        selectedProjectId || null,
-                      );
-                    }}
-                  >
-                    Send Invitation
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
           </div>
         )}
       </div>

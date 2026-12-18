@@ -43,14 +43,14 @@ const FREELANCER_NAV: NavItem[] = [
 ];
 
 const AGENCY_NAV: NavItem[] = [
+  { label: "Communities", href: "/agency/communities", icon: Building2 },
   { label: "Dashboard", href: "/agency/dashboard", icon: LayoutDashboard },
-  { label: "Find Freelancers", href: "/agency/discover", icon: Users },
-  { label: "Create Project", href: "/agency/projects/new", icon: PlusCircle },
+  { label: "Assessments", href: "/agency/assessments", icon: Award },
+  { label: "Projects", href: "/agency/projects", icon: FolderKanban },
   { label: "AI Brief Editor", href: "/agency/projects/proj-1/brief", icon: Sparkles },
-  { label: "Assignments", href: "/agency/freelancers", icon: Briefcase },
-  { label: "Collaborator Progress", href: "/agency/progress", icon: BarChart3 },
-  { label: "Manage Community", href: "/agency/communities", icon: Building2 },
+  { label: "Freelancers", href: "/agency/discover", icon: Users },
   { label: "Messages", href: "/agency/messages", icon: MessageSquare },
+  { label: "Settings", href: "/agency/profile", icon: User },
 ];
 
 function SidebarNavLinks({
