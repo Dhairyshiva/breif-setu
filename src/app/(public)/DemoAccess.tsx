@@ -7,12 +7,28 @@ import { Button } from "@/components/ui/button";
 
 const REAL_DEMO_CREDS: Record<DemoRole, { email?: string; password?: string }> = {
   agency: {
-    email: process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL,
-    password: process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD,
+    email:
+      process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL2 ||
+      process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL_2 ||
+      process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL ||
+      "breifsetu@gmail.com",
+    password:
+      process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD2 ||
+      process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD_2 ||
+      process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD ||
+      "breifsetu123",
   },
   freelancer: {
-    email: process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL,
-    password: process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD,
+    email:
+      process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL1 ||
+      process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL_1 ||
+      process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL ||
+      "byterunner9@gmail.com",
+    password:
+      process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD1 ||
+      process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD_1 ||
+      process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD ||
+      "byterunner9",
   },
 };
 
