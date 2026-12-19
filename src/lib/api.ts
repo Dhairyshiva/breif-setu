@@ -282,6 +282,112 @@ const DEMO_THREADS: MessageThread[] = [
   },
 ];
 
+const SAMPLE_THREADS_KEY = "briefsetu_sample_threads_v1";
+
+const DEFAULT_SAMPLE_THREADS: MessageThread[] = [
+  {
+    id: "sample-thread-1",
+    participantName: "Aarav Mehta · Brand Identity & Web Portal",
+    participantRole: "Product Designer & Frontend",
+    lastMessage: "Shared the updated Figma prototype and responsive brief checklist.",
+    timestamp: "10:45 AM",
+    unread: 1,
+    messages: [
+      {
+        id: "st1-m1",
+        sender: "them",
+        text: "Hi! I reviewed the Brand Identity & Web Portal brief and mapped out the key deliverables.",
+        time: "10:12 AM",
+      },
+      {
+        id: "st1-m2",
+        sender: "me",
+        text: "Great, can you confirm the timeline for the homepage hero and design tokens?",
+        time: "10:28 AM",
+      },
+      {
+        id: "st1-m3",
+        sender: "them",
+        text: "Shared the updated Figma prototype and responsive brief checklist.",
+        time: "10:45 AM",
+      },
+    ],
+  },
+  {
+    id: "sample-thread-2",
+    participantName: "Rohan Kapoor · 30s Product Launch Reel",
+    participantRole: "Video Editor & Motion Artist",
+    lastMessage: "First cut in 1080x1920 with captions is ready for your review.",
+    timestamp: "Yesterday",
+    unread: 0,
+    messages: [
+      {
+        id: "st2-m1",
+        sender: "me",
+        text: "Please keep the pacing tight around the 3-step workflow section.",
+        time: "Yesterday",
+      },
+      {
+        id: "st2-m2",
+        sender: "them",
+        text: "First cut in 1080x1920 with captions is ready for your review.",
+        time: "Yesterday",
+      },
+    ],
+  },
+  {
+    id: "sample-thread-3",
+    participantName: "BriefSetu Studio · SaaS Dashboard Brief",
+    participantRole: "Client / Agency Lead",
+    lastMessage: "Milestone 1 approved — moving into component QA this week.",
+    timestamp: "2d ago",
+    unread: 0,
+    messages: [
+      {
+        id: "st3-m1",
+        sender: "them",
+        text: "Milestone 1 approved — moving into component QA this week.",
+        time: "2d ago",
+      },
+    ],
+  },
+];
+
+export function loadSampleThreads(): MessageThread[] {
+  if (typeof window === "undefined") return DEFAULT_SAMPLE_THREADS;
+  try {
+    const raw = window.localStorage.getItem(SAMPLE_THREADS_KEY);
+    if (!raw) {
+      window.localStorage.setItem(SAMPLE_THREADS_KEY, JSON.stringify(DEFAULT_SAMPLE_THREADS));
+      return DEFAULT_SAMPLE_THREADS;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_SAMPLE_THREADS;
+  } catch {
+    return DEFAULT_SAMPLE_THREADS;
+  }
+}
+
+export function saveSampleThreadMessage(threadId: string, text: string, time: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const list = loadSampleThreads();
+    const updated = list.map((t) =>
+      t.id === threadId
+        ? {
+            ...t,
+            lastMessage: text,
+            timestamp: time,
+            messages: [...t.messages, { id: String(Date.now()), sender: "me" as const, text, time }],
+          }
+        : t,
+    );
+    window.localStorage.setItem(SAMPLE_THREADS_KEY, JSON.stringify(updated));
+  } catch {
+    /* Ignore storage quota errors. */
+  }
+}
+
 export const api = {
   getFreelancerProfile: async (): Promise<FreelancerProfile> => {
     if (getDemoRole()) {
@@ -556,26 +662,30 @@ export const api = {
     return notifs;
   },
   getMessageThreads: async (): Promise<MessageThread[]> => {
+    const samples = loadSampleThreads();
     if (getDemoRole()) {
       const ds = loadDemoState();
-      return [
-        {
-          id: ds.projects[0]?.id ?? "demo-proj-1",
-          participantName: ds.projects[0]?.title ?? "Demo Project",
-          participantRole: "Demo Isolated Thread",
-          lastMessage: ds.messages[ds.messages.length - 1]?.text ?? "",
-          timestamp: ds.messages[ds.messages.length - 1]?.time ?? "Now",
-          unread: 0,
-          messages: ds.messages.map((m) => ({
-            id: m.id,
-            sender: m.senderRole === getDemoRole() ? ("me" as const) : ("them" as const),
-            text: m.text,
-            time: m.time,
-          })),
-        },
-      ];
+      const demoThread: MessageThread = {
+        id: ds.projects[0]?.id ?? "demo-proj-1",
+        participantName: ds.projects[0]?.title ?? "Demo Project",
+        participantRole: "Demo Workspace Thread",
+        lastMessage: ds.messages[ds.messages.length - 1]?.text ?? "",
+        timestamp: ds.messages[ds.messages.length - 1]?.time ?? "Now",
+        unread: 0,
+        messages: ds.messages.map((m) => ({
+          id: m.id,
+          sender: m.senderRole === getDemoRole() ? ("me" as const) : ("them" as const),
+          text: m.text,
+          time: m.time,
+        })),
+      };
+      return [demoThread, ...samples];
     }
-    const rows = await request<MessageThread[]>("/api/messages", []);
-    return Array.isArray(rows) ? rows : [];
+    try {
+      const rows = await request<MessageThread[]>("/api/messages", []);
+      return Array.isArray(rows) && rows.length > 0 ? [...rows, ...samples] : samples;
+    } catch {
+      return samples;
+    }
   },
 };

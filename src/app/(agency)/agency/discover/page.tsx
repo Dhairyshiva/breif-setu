@@ -250,7 +250,7 @@ export default function AgencyDiscoverFreelancersPage() {
             role: f.headline || "Freelancer",
             category: "All",
             location: "Remote",
-            rate: f.hourly_rate ? `₹${f.hourly_rate}/hr` : "TBD",
+            rate: f.hourly_rate ? `₹${f.hourly_rate}/hr` : "₹1,200–₹1,800/hr",
             experience: `${f.experience_years ?? 0}+ yrs`,
             completedProjects: 0,
             availability: f.availability_status || "Available now",

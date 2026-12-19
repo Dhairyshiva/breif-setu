@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/shared/Status
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { api } from "@/lib/api";
+import { api, saveSampleThreadMessage } from "@/lib/api";
 import type { MessageThread } from "@/types";
 
 export default function AgencyMessagesPage() {
@@ -73,7 +73,16 @@ export default function AgencyMessagesPage() {
     setError(null);
 
     try {
-      if (activeThread.id !== "msg-1") {
+      const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const isLocalThread =
+        activeThread.id === "msg-1" ||
+        activeThread.id.startsWith("sample-") ||
+        activeThread.id.startsWith("demo-");
+      if (isLocalThread) {
+        if (activeThread.id.startsWith("sample-")) {
+          saveSampleThreadMessage(activeThread.id, text, nowTime);
+        }
+      } else {
         const res = await fetch(`/api/projects/${activeThread.id}/messages`, {
           method: "POST",
           credentials: "include",
@@ -86,7 +95,6 @@ export default function AgencyMessagesPage() {
         }
       }
 
-      const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       setThreads((prev) =>
         prev.map((t) =>
           t.id === activeThread.id

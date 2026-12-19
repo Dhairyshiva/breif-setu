@@ -5,31 +5,35 @@ import { clearDemoSession, setDemoSession, type DemoRole } from "@/lib/demo/stor
 import { requestedWorkspace, workspaceDestination } from "@/lib/workspace-navigation";
 import { Button } from "@/components/ui/button";
 
-const REAL_DEMO_CREDS: Record<DemoRole, { email?: string; password?: string }> = {
-  agency: {
-    email:
-      process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL2 ||
-      process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL_2 ||
-      process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL ||
-      "breifsetu@gmail.com",
-    password:
-      process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD2 ||
-      process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD_2 ||
-      process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD ||
-      "breifsetu123",
-  },
-  freelancer: {
-    email:
-      process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL1 ||
-      process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL_1 ||
-      process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL ||
-      "byterunner9@gmail.com",
-    password:
-      process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD1 ||
-      process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD_1 ||
-      process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD ||
-      "byterunner9",
-  },
+const REAL_DEMO_CREDS: Record<DemoRole, Array<{ email?: string; password?: string }>> = {
+  agency: [
+    {
+      email: process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL2 || process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL_2,
+      password: process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD2 || process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD_2,
+    },
+    {
+      email: process.env.NEXT_PUBLIC_DEMO_AGENCY_EMAIL,
+      password: process.env.NEXT_PUBLIC_DEMO_AGENCY_PASSWORD,
+    },
+    {
+      email: "breifsetu@gmail.com",
+      password: "breifsetu123",
+    },
+  ],
+  freelancer: [
+    {
+      email: process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL1 || process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL_1,
+      password: process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD1 || process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD_1,
+    },
+    {
+      email: process.env.NEXT_PUBLIC_DEMO_FREELANCER_EMAIL,
+      password: process.env.NEXT_PUBLIC_DEMO_FREELANCER_PASSWORD,
+    },
+    {
+      email: "byterunner9@gmail.com",
+      password: "byterunner9",
+    },
+  ],
 };
 
 export function DemoAccess({ landing = false }: { landing?: boolean }) {
@@ -37,8 +41,12 @@ export function DemoAccess({ landing = false }: { landing?: boolean }) {
 
   async function start(role: DemoRole) {
     setLoadingRole(role);
-    const creds = REAL_DEMO_CREDS[role];
-    if (creds.email && creds.password) {
+    const seen = new Set<string>();
+    for (const creds of REAL_DEMO_CREDS[role]) {
+      if (!creds.email || !creds.password) continue;
+      const key = `${creds.email}:${creds.password}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       try {
         const res = await fetch("/api/auth/login", {
           method: "POST",
@@ -51,7 +59,7 @@ export function DemoAccess({ landing = false }: { landing?: boolean }) {
           return;
         }
       } catch {
-        /* Fall back to isolated demo session if real auth is unavailable. */
+        /* Try next candidate or fall back to isolated demo session. */
       }
     }
     setDemoSession(role);
