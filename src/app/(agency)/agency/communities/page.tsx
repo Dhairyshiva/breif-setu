@@ -60,6 +60,7 @@ export default function AgencyCommunitiesPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Create community inline drawer
+  useEffect(()=>{if(new URLSearchParams(location.search).has("create"))setShowCreate(true)},[]);
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("video");
@@ -113,7 +114,7 @@ export default function AgencyCommunitiesPage() {
         setCommunities(list);
         setAssessments(ds.assessments.map((a) => ({ id: a.id, title: a.title })));
         if (list.length > 0 && !selectedId) {
-          setSelectedId(list[0].id);
+          setSelectedId(list.find(c=>c.id===new URLSearchParams(location.search).get("id"))?.id??list[0].id);
         }
         return;
       }
@@ -130,7 +131,10 @@ export default function AgencyCommunitiesPage() {
       const rows: CommunityRow[] = cJson?.data ?? [];
       setCommunities(rows);
       if (rows.length > 0 && !selectedId) {
-        setSelectedId(rows[0].id);
+        setSelectedId(
+          rows.find((row: CommunityRow) => row.id === new URLSearchParams(location.search).get("id"))?.id ??
+            rows[0].id,
+        );
       }
       if (aRes.ok) {
         const aJson = await aRes.json();
@@ -183,7 +187,7 @@ export default function AgencyCommunitiesPage() {
             name: m.users?.full_name || m.users?.email || "Member",
             role: m.role || "Member",
             email: m.users?.email,
-          }))
+          })),
         );
       }
       if (msgRes.ok) {
@@ -191,12 +195,15 @@ export default function AgencyCommunitiesPage() {
         setMessages(
           rawMsgs.map((m: any) => ({
             id: m.id,
-            senderName: m.sender?.full_name || m.sender_name || "Member",
-            senderRole: m.sender?.role === "agency" ? "agency" : "freelancer",
+            senderName: m.users?.full_name || m.sender_name || "Member",
+            senderRole: m.users?.role === "agency" ? "agency" : "freelancer",
             content: m.content,
             isAnnouncement: typeof m.content === "string" && m.content.startsWith("[ANNOUNCEMENT]"),
             createdAt: m.created_at,
-          }))
+            attachmentName: m.attachments?.[0]?.name,
+            attachmentMime: m.attachments?.[0]?.mimeType,
+            attachmentUrl: m.attachments?.[0]?.url,
+          })),
         );
       }
     } catch {
@@ -233,15 +240,17 @@ export default function AgencyCommunitiesPage() {
           is_public: true,
           unreadCount: 0,
           members: [
-            { id: "m-admin", name: ds.agencyProfile.name, role: "Agency Admin", email: ds.agencyProfile.contactEmail },
+            {
+              id: "m-admin",
+              name: ds.agencyProfile.name,
+              role: "Agency Admin",
+              email: ds.agencyProfile.contactEmail,
+            },
           ],
         };
         ds.communities = [created, ...(ds.communities ?? [])];
         saveDemoState(ds);
-        setCommunities((prev) => [
-          { ...created, memberCount: created.members.length },
-          ...prev,
-        ]);
+        setCommunities((prev) => [{ ...created, memberCount: created.members.length }, ...prev]);
         setSelectedId(created.id);
         setNewName("");
         setNewDesc("");
@@ -278,8 +287,8 @@ export default function AgencyCommunitiesPage() {
   };
 
   const handleAttachFile = (file: File) => {
-    if (file.size > 15 * 1024 * 1024) {
-      setError("Attachment must be 15 MB or smaller.");
+    if (file.size > 3 * 1024 * 1024) {
+      setError("Attachment must be 3 MB or smaller.");
       return;
     }
     const reader = new FileReader();
@@ -330,9 +339,10 @@ export default function AgencyCommunitiesPage() {
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: pendingAttachment
-            ? `${rawContent}\n[Attachment: ${pendingAttachment.name}]`
-            : rawContent,
+          content: rawContent,
+          attachments: pendingAttachment
+            ? [{ name: pendingAttachment.name, url: pendingAttachment.url, mimeType: pendingAttachment.mime }]
+            : [],
         }),
       });
       if (!res.ok) {
@@ -373,17 +383,13 @@ export default function AgencyCommunitiesPage() {
       if (getDemoRole()) {
         const ds = loadDemoState();
         ds.communities = (ds.communities ?? []).map((c) =>
-          c.id === selectedId
-            ? { ...c, name: editName, category: editCategory, description: editDesc }
-            : c
+          c.id === selectedId ? { ...c, name: editName, category: editCategory, description: editDesc } : c,
         );
         saveDemoState(ds);
         setCommunities((prev) =>
           prev.map((c) =>
-            c.id === selectedId
-              ? { ...c, name: editName, category: editCategory, description: editDesc }
-              : c
-          )
+            c.id === selectedId ? { ...c, name: editName, category: editCategory, description: editDesc } : c,
+          ),
         );
         setNotice("Community settings saved.");
         return;
@@ -403,10 +409,8 @@ export default function AgencyCommunitiesPage() {
       if (!res.ok) throw new Error("Failed to update community settings.");
       setCommunities((prev) =>
         prev.map((c) =>
-          c.id === selectedId
-            ? { ...c, name: editName, category: editCategory, description: editDesc }
-            : c
-        )
+          c.id === selectedId ? { ...c, name: editName, category: editCategory, description: editDesc } : c,
+        ),
       );
       setNotice("Community settings saved.");
     } catch (err) {
@@ -428,10 +432,12 @@ export default function AgencyCommunitiesPage() {
           id: `m-${Date.now()}`,
           name: inviteValue.trim(),
           role: "Freelancer",
-          email: inviteValue.includes("@") ? inviteValue.trim() : `${inviteValue.trim().toLowerCase().replace(/\s+/g, ".")}@demo.local`,
+          email: inviteValue.includes("@")
+            ? inviteValue.trim()
+            : `${inviteValue.trim().toLowerCase().replace(/\s+/g, ".")}@demo.local`,
         };
         ds.communities = (ds.communities ?? []).map((c) =>
-          c.id === selectedId ? { ...c, members: [...c.members, newMem] } : c
+          c.id === selectedId ? { ...c, members: [...c.members, newMem] } : c,
         );
         saveDemoState(ds);
         setMembers((prev) => [...prev, newMem]);
@@ -463,25 +469,59 @@ export default function AgencyCommunitiesPage() {
     if (getDemoRole()) {
       const ds = loadDemoState();
       ds.communities = (ds.communities ?? []).map((c) =>
-        c.id === selectedId
-          ? { ...c, members: c.members.filter((m) => m.id !== memberId) }
-          : c
+        c.id === selectedId ? { ...c, members: c.members.filter((m) => m.id !== memberId) } : c,
       );
       saveDemoState(ds);
       setMembers((prev) => prev.filter((m) => m.id !== memberId));
       return;
     }
-    await fetch(`/api/communities/${selectedId}/members?userId=${memberId}`, {
+    const removed = await fetch(`/api/communities/${selectedId}/members?userId=${memberId}`, {
       method: "DELETE",
       credentials: "include",
     }).catch(() => null);
+    if (!removed?.ok) {
+      setError("Could not remove this member.");
+      return;
+    }
     setMembers((prev) => prev.filter((m) => m.id !== memberId));
   };
 
+  useEffect(() => {
+    if (!selectedId || getDemoRole()) return;
+    let active = true;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const res = await fetch("/api/communities/" + selectedId + "/messages", { cache: "no-store" }).catch(
+        () => null,
+      );
+      if (!res?.ok) return;
+      const json = await res.json();
+      if (active)
+        setMessages(
+          json.data.map((m: any) => ({
+            id: m.id,
+            content: m.content,
+            senderName: m.users?.full_name,
+            senderRole: m.users?.role,
+            createdAt: m.created_at,
+            isAnnouncement: m.users?.role === "agency" && m.content.startsWith("[ANNOUNCEMENT]"),
+            attachmentUrl: m.attachments?.[0]?.url,
+            attachmentName: m.attachments?.[0]?.name,
+            attachmentMime: m.attachments?.[0]?.mimeType,
+          })),
+        );
+    }, 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [selectedId]);
+  const pinned = messages
+    .slice()
+    .reverse()
+    .find((m) => m.isAnnouncement);
   const selectedCommunity = communities.find((c) => c.id === selectedId) ?? null;
-  const filteredCommunities = communities.filter((c) =>
-    c.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredCommunities = communities.filter((c) => c.name.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
     <AppShell
@@ -551,7 +591,7 @@ export default function AgencyCommunitiesPage() {
           )}
 
           {/* 3-Pane WhatsApp-Group Workspace */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl border border-slate-700/50 bg-slate-900/50 overflow-hidden min-h-[600px]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl border border-slate-700/50 bg-slate-900/50 overflow-hidden community-room min-h-[600px]">
             {/* LEFT: Community List */}
             <div className="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-700/50 flex flex-col bg-slate-950/40">
               <div className="p-3 border-b border-slate-800/70">
@@ -599,11 +639,7 @@ export default function AgencyCommunitiesPage() {
             </div>
 
             {/* CENTER: Group Chat */}
-            <div
-              className={`${
-                showInfoPanel ? "lg:col-span-6" : "lg:col-span-9"
-              } flex flex-col bg-slate-950/20`}
-            >
+            <div className={`${showInfoPanel ? "lg:col-span-6" : "lg:col-span-9"} flex flex-col bg-slate-950/20`}>
               {!selectedCommunity ? (
                 <div className="flex-1 flex items-center justify-center p-8">
                   <EmptyState
@@ -644,6 +680,12 @@ export default function AgencyCommunitiesPage() {
 
                   {/* Message Stream */}
                   <div className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[430px]">
+                    {pinned && (
+                      <div className="sticky top-0 z-10 p-3 mb-3 rounded-xl bg-violet-100 text-violet-950 text-sm">
+                        <strong>Latest announcement · </strong>
+                        {pinned.content.replace(/^\[ANNOUNCEMENT\]\s*/, "")}
+                      </div>
+                    )}
                     {messages.length === 0 ? (
                       <p className="text-center text-xs text-slate-500 py-10">
                         No messages yet. Start the conversation or post an announcement below.
@@ -652,26 +694,19 @@ export default function AgencyCommunitiesPage() {
                       messages.map((m) => {
                         const isAgency = m.senderRole === "agency";
                         return (
-                          <div
-                            key={m.id}
-                            className={`flex flex-col ${isAgency ? "items-end" : "items-start"}`}
-                          >
+                          <div key={m.id} className={`flex flex-col ${isAgency ? "items-end" : "items-start"}`}>
                             <div
-                              className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs shadow-sm ${
+                              className={`max-w-[86%] rounded-2xl px-4 py-3 text-sm ${
                                 m.isAnnouncement
-                                  ? "border border-amber-400/50 bg-amber-500/15 text-amber-100"
+                                  ? "border border-amber-400/50 bg-amber-50 text-amber-950"
                                   : isAgency
-                                  ? "bg-indigo-600/80 text-white"
-                                  : "bg-slate-800/90 text-slate-100"
+                                    ? "bg-violet-100 text-violet-950"
+                                    : "bg-stone-50 text-stone-900"
                               }`}
                             >
                               <div className="flex items-center gap-2 mb-1">
-                                <span className="font-semibold text-[11px] opacity-90">
-                                  {m.senderName}
-                                </span>
-                                {m.isAnnouncement && (
-                                  <Badge variant="warning">Announcement</Badge>
-                                )}
+                                <span className="font-semibold text-[11px] opacity-90">{m.senderName}</span>
+                                {m.isAnnouncement && <Badge variant="warning">Announcement</Badge>}
                               </div>
                               <p className="whitespace-pre-wrap leading-relaxed">
                                 {m.content.replace(/^\[ANNOUNCEMENT\]\s*/, "")}
@@ -814,7 +849,7 @@ export default function AgencyCommunitiesPage() {
                     <Input
                       value={inviteValue}
                       onChange={(e) => setInviteValue(e.target.value)}
-                      placeholder="Invite name or email..."
+                      placeholder="Registered email"
                       className="h-8 text-xs"
                     />
                     <Button type="submit" size="sm">

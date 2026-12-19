@@ -14,7 +14,9 @@ export const milestoneSchema = z.object({
 });
 
 export const structuredBriefDataSchema = z.object({
-  summary: z.string().min(1),
+  summary: z.string(),
+  editor: z.record(z.string(), z.string()).optional(),
+  missingFields: z.array(z.string()).optional(),
   objectives: z.array(z.string()).default([]),
   deliverables: z.array(deliverableSchema).default([]),
   requiredSkills: z.array(z.string()).default([]),
@@ -40,9 +42,7 @@ export const createProjectSchema = z.object({
 
 export const updateProjectSchema = z.object({
   title: z.string().min(3).max(160).optional(),
-  status: z
-    .enum(["draft", "open", "in_progress", "in_review", "completed", "cancelled"])
-    .optional(),
+  status: z.enum(["draft", "open", "in_progress", "in_review", "completed", "cancelled"]).optional(),
   budgetMin: z.number().nonnegative().nullable().optional(),
   budgetMax: z.number().nonnegative().nullable().optional(),
   currency: z.string().min(3).max(6).optional(),
@@ -105,7 +105,7 @@ export const createMessageSchema = z.object({
         name: z.string(),
         url: z.string().url(),
         mimeType: z.string().optional(),
-      })
+      }),
     )
     .default([]),
 });

@@ -12,15 +12,21 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = structureBriefRequestSchema.parse(body);
 
-    const result = await structureProjectBrief(
-      parsed.rawInstructions,
-      parsed.categoryHint
-    );
+    if (parsed.projectId) {
+      const { data } = await auth.ctx.supabase
+        .from("projects")
+        .select("id")
+        .eq("id", parsed.projectId)
+        .eq("agency_id", auth.ctx.userId)
+        .maybeSingle();
+      if (!data) return fail("FORBIDDEN", "Project unavailable", 403);
+    }
+    const result = await structureProjectBrief(parsed.rawInstructions, parsed.categoryHint);
 
     if (parsed.projectId) {
       const { data: existing } = await auth.ctx.supabase
         .from("project_briefs")
-        .select("id, version")
+        .select("id, version, structured_data")
         .eq("project_id", parsed.projectId)
         .single();
 
@@ -30,7 +36,11 @@ export async function POST(req: NextRequest) {
           .update({
             version: existing.version + 1,
             raw_prompt: parsed.rawInstructions,
-            structured_data: result.brief,
+            structured_data: {
+              ...result.brief,
+              attachments: existing.structured_data?.attachments ?? [],
+              reviews: existing.structured_data?.reviews ?? {},
+            },
             ai_model: result.aiMode === "llm" ? result.model : "deterministic-v2",
             approved_by_agency: false,
           })

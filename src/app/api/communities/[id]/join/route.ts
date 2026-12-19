@@ -2,10 +2,7 @@ import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth/guards";
 import { ok, fail, handleApiError } from "@/lib/api/response";
 
-export async function POST(
-  _req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireAuth();
     if (auth.error) return auth.error;
@@ -13,6 +10,12 @@ export async function POST(
     const { id: communityId } = await context.params;
     const { supabase, userId } = auth.ctx;
 
+    const { data: group } = await supabase
+      .from("communities")
+      .select("is_public")
+      .eq("id", communityId)
+      .maybeSingle();
+    if (!group?.is_public) return fail("FORBIDDEN", "Private group. Ask the owner for an invitation.", 403);
     const { data, error } = await supabase
       .from("community_memberships")
       .insert({
@@ -36,10 +39,7 @@ export async function POST(
   }
 }
 
-export async function DELETE(
-  _req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireAuth();
     if (auth.error) return auth.error;

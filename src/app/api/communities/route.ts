@@ -23,17 +23,20 @@ export async function GET(req: NextRequest) {
 
     let query = auth.ctx.supabase
       .from("communities")
-      .select("id, slug, name, description, category, is_public, created_by, created_at")
+      .select(
+        "id, slug, name, description, category, is_public, created_by, created_at, community_memberships(count)",
+      )
       .order("created_at", { ascending: false })
       .limit(50);
 
+    if (auth.ctx.role === "agency") query = query.eq("created_by", auth.ctx.userId);
     if (category) query = query.eq("category", category);
     if (q) query = query.ilike("name", `%${q}%`);
 
     const { data, error } = await query;
     if (error) return fail("BAD_REQUEST", error.message, 400);
 
-    return ok(data ?? []);
+    return ok((data ?? []).map((c) => ({ ...c, memberCount: c.community_memberships?.[0]?.count ?? 0 })));
   } catch (error) {
     return handleApiError(error);
   }
@@ -67,7 +70,7 @@ export async function POST(req: NextRequest) {
       return fail(
         isConflict ? "CONFLICT" : "BAD_REQUEST",
         error?.message ?? "Failed to create community.",
-        isConflict ? 409 : 400
+        isConflict ? 409 : 400,
       );
     }
 

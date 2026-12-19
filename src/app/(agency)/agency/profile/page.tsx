@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { getDemoRole, loadDemoState, saveDemoState } from "@/lib/demo/store";
+import { generateMonogramAvatar } from "@/lib/avatar";
 
 export default function AgencyProfilePage() {
   const [name, setName] = useState("");
@@ -20,7 +21,7 @@ export default function AgencyProfilePage() {
   const [location, setLocation] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [contactEmail, setContactEmail] = useState("");
-  const [logoUrl, setLogoUrl] = useState<string>("/briefsetu-logo.jpg");
+  const [logoUrl, setLogoUrl] = useState<string>(() => generateMonogramAvatar("Northstar Studio", "agency"));
   const [logoZoom, setLogoZoom] = useState<number>(1);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoMsg, setLogoMsg] = useState<string | null>(null);
@@ -49,7 +50,11 @@ export default function AgencyProfilePage() {
         setLocation(ap.location);
         setWebsiteUrl(ap.websiteUrl);
         setContactEmail(ap.contactEmail);
-        setLogoUrl(ap.logoUrl || "/briefsetu-logo.jpg");
+        const resolvedLogo =
+          ap.logoUrl && !ap.logoUrl.includes("briefsetu-logo")
+            ? ap.logoUrl
+            : generateMonogramAvatar(ap.name || "Northstar Studio", "agency");
+        setLogoUrl(resolvedLogo);
         setProjects(ds.projects);
         setSnapshot(ap);
         setLoading(false);
@@ -64,7 +69,13 @@ export default function AgencyProfilePage() {
         const me = await meRes.json();
         const p = me?.data?.profile;
         setContactEmail(me?.data?.email ?? "");
-        setLogoUrl(me?.data?.avatarUrl || "/briefsetu-logo.jpg");
+        const loadedName = p?.company_name || me?.data?.fullName || "My Agency";
+        const rawAvatar = me?.data?.avatarUrl;
+        setLogoUrl(
+          rawAvatar && !rawAvatar.includes("briefsetu-logo")
+            ? rawAvatar
+            : generateMonogramAvatar(loadedName, "agency"),
+        );
         const loaded = {
           name: p?.company_name || me?.data?.fullName || "My Agency",
           tagline: p?.tagline || "",
@@ -432,7 +443,7 @@ export default function AgencyProfilePage() {
           </Card>
 
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap gap-2 items-center justify-between">
               <CardTitle className="flex items-center gap-2">
                 <FolderKanban className="h-4 w-4" /> Connected Projects ({projects.length})
               </CardTitle>
@@ -440,14 +451,14 @@ export default function AgencyProfilePage() {
                 <Users className="h-3.5 w-3.5" /> Manage Assignments →
               </Link>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
+            <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {projects.length === 0 ? (
                 <p className="text-sm text-slate-500">No projects linked yet.</p>
               ) : (
                 projects.map((p) => (
-                  <div key={p.id} className="rounded-lg border border-slate-200 p-4 flex flex-col justify-between gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-sm text-slate-900 truncate">{p.title}</span>
+                  <div key={p.id} className="min-w-0 rounded-lg border border-slate-200 p-4 flex flex-col justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0 break-words font-semibold text-sm text-slate-900">{p.title}</span>
                       <Badge variant="blue">{p.status}</Badge>
                     </div>
                     <Link href={`/agency/projects/${p.id}/brief`} className="text-xs font-medium text-blue-600 hover:underline">

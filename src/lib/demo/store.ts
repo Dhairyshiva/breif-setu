@@ -1,4 +1,5 @@
 import type { MissingInfoRecord, PlatformNotification, ReviewHistoryEntry } from "@/lib/workflow/models";
+import { generateMonogramAvatar } from "@/lib/avatar";
 
 export type DemoRole = "agency" | "freelancer";
 
@@ -147,14 +148,14 @@ export function createInitialDemoState(): DemoState {
       location: "Remote / Demo",
       websiteUrl: "https://demo.briefsetu.local",
       contactEmail: "breifsetu@gmail.com",
-      logoUrl: "/briefsetu-logo.jpg",
+      logoUrl: generateMonogramAvatar("Demo Studio (Northstar)", "agency"),
     },
     freelancerProfile: {
       name: "Demo Freelancer (Aarav)",
       headline: "Full-Stack Next.js & Product Design Specialist",
       bio: "Isolated demo freelancer profile exploring assigned briefs, skill assessments, and collaboration.",
       location: "Bengaluru (Demo)",
-      hourlyRate: 70,
+      hourlyRate: 1500,
       availability: "available",
       experienceYears: 6,
       portfolioUrl: "https://demo-portfolio.briefsetu.local",
@@ -339,12 +340,8 @@ export function loadDemoState(): DemoState {
   if (typeof window === "undefined") return createInitialDemoState();
   try {
     const raw = localStorage.getItem(DEMO_STORAGE_KEY);
-    if (!raw) {
-      const fresh = createInitialDemoState();
-      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(fresh));
-      return fresh;
-    }
-    const parsed = JSON.parse(raw) as DemoState;
+    const parsed: DemoState = raw ? JSON.parse(raw) : createInitialDemoState();
+    const initialized = parsed.communities && parsed.communityMessages && parsed.assessmentSubmissions;
     if (!parsed.communities) {
       parsed.communities = [
         {
@@ -429,6 +426,7 @@ export function loadDemoState(): DemoState {
         },
       ];
     }
+    if (!initialized) saveDemoState(parsed);
     return parsed;
   } catch {
     return createInitialDemoState();

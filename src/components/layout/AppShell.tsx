@@ -1,30 +1,29 @@
 "use client";
 
+import { ApplicationHeader, Drawer, PageHeader, type HeaderData } from "@/components/shared/Workspace";
 import React, { Suspense, useEffect, useState } from "react";
+import { AiBriefAssistant } from "@/components/shared/AiBriefAssistant";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
-  BarChart3,
   Bell,
-  Briefcase,
   Building2,
   CheckSquare,
   Compass,
   FolderKanban,
   LayoutDashboard,
-  Menu,
   MessageSquare,
-  PlusCircle,
   Sparkles,
   User,
   Users,
-  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
-import { ThemeToggle } from "@/components/shared/ThemeToggle";
-import { clearDemoSession, getDemoRole, loadDemoState, resetDemoState, type DemoRole } from "@/lib/demo/store";
+import { agencyDestinations } from "@/lib/agency-search";
+import { clearDemoSession, getDemoRole, loadDemoState, type DemoRole } from "@/lib/demo/store";
+import { BriefMark } from "@/components/shared/BriefBrand";
+import { generateMonogramAvatar } from "@/lib/avatar";
 
 interface NavItem {
   label: string;
@@ -35,10 +34,12 @@ interface NavItem {
 const FREELANCER_NAV: NavItem[] = [
   { label: "Dashboard", href: "/freelancer/dashboard", icon: LayoutDashboard },
   { label: "My Profile & Skills", href: "/freelancer/profile", icon: User },
-  { label: "Skill Assessments", href: "/freelancer/assessments/asm-1", icon: Award },
+  { label: "Skill Assessments", href: "/freelancer/assessments", icon: Award },
+  { label: "Notifications", href: "/freelancer/dashboard#notifications", icon: Bell },
+  { label: "Communities", href: "/freelancer/communities", icon: Building2 },
   { label: "Find Clients", href: "/freelancer/discover", icon: Compass },
-  { label: "Project & AI Brief", href: "/freelancer/projects/proj-1", icon: FolderKanban },
-  { label: "Assignments", href: "/freelancer/projects/proj-1/tasks", icon: CheckSquare },
+  { label: "Project & AI Brief", href: "/freelancer/dashboard#projects", icon: FolderKanban },
+  { label: "Assignments", href: "/freelancer/dashboard#projects", icon: CheckSquare },
   { label: "Messages", href: "/freelancer/messages", icon: MessageSquare },
 ];
 
@@ -47,39 +48,38 @@ const AGENCY_NAV: NavItem[] = [
   { label: "Dashboard", href: "/agency/dashboard", icon: LayoutDashboard },
   { label: "Assessments", href: "/agency/assessments", icon: Award },
   { label: "Projects", href: "/agency/projects", icon: FolderKanban },
-  { label: "AI Brief Editor", href: "/agency/projects/proj-1/brief", icon: Sparkles },
+  { label: "AI Brief Editor", href: "/agency/briefs", icon: Sparkles },
   { label: "Freelancers", href: "/agency/discover", icon: Users },
   { label: "Messages", href: "/agency/messages", icon: MessageSquare },
+  { label: "Notifications", href: "/agency/notifications", icon: Bell },
   { label: "Settings", href: "/agency/profile", icon: User },
 ];
 
-function SidebarNavLinks({
-  navItems,
-  onNavigate,
-}: {
-  navItems: NavItem[];
-  onNavigate: () => void;
-}) {
+function ApplicationSidebar({ navItems, onNavigate }: { navItems: NavItem[]; onNavigate: () => void }) {
   const pathname = usePathname();
   return (
     <nav className="space-y-1">
       {navItems.map((item) => {
         const Icon = item.icon;
-        const active = pathname === item.href || pathname.startsWith(item.href + "/");
+        const active =
+          pathname.startsWith("/agency/projects/") && pathname.endsWith("/brief")
+            ? item.href === "/agency/briefs"
+            : pathname === item.href || pathname.startsWith(item.href + "/");
         return (
           <Link
-            key={item.href}
+            aria-current={active ? "page" : undefined}
+            aria-label={item.label}
+            title={item.label}
+            key={item.label}
             href={item.href}
             onClick={onNavigate}
             className={cn(
               "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-medium transition-all whitespace-nowrap",
-              active
-                ? "bg-[#17375c] text-white shadow-sm shadow-blue-950/30"
-                : "text-slate-300 hover:bg-[#15243a] hover:text-white"
+              active ? "nav-selected" : "text-slate-300 hover:bg-[#15243a] hover:text-white",
             )}
           >
             <Icon className={cn("h-4 w-4 shrink-0", active ? "text-cyan-300" : "text-slate-500")} />
-            {item.label}
+            <span>{item.label}</span>
           </Link>
         );
       })}
@@ -92,19 +92,62 @@ export function AppShell({
   title,
   subtitle,
   actions,
+  dashboard,
   children,
 }: {
   role: UserRole;
   title: string;
   subtitle?: string;
+  dashboard?: HeaderData;
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const [collapsed, collapse] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(false);
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [demoRole, setDemoRole] = useState<DemoRole | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [agencyLogo, setAgencyLogo] = useState<string>("/briefsetu-logo.jpg");
+  const [profile, setProfile] = useState<HeaderData>({
+    name: role === "agency" ? "Agency" : "Freelancer",
+    items: [],
+  });
+  const [results, setResults] = useState<HeaderData["items"] | null>(null);
+  const [searchError, setSearchError] = useState(false);
+  const [searching, setSearching] = useState(false);
+  async function searchRecords() {
+    if (role !== "agency" || dashboard || results || searching) return;
+    setSearching(true);
+    setSearchError(false);
+    try {
+      setResults(await agencyDestinations());
+    } catch {
+      setSearchError(true);
+    } finally {
+      setSearching(false);
+    }
+  }
+  useEffect(() => {
+    collapse(localStorage.getItem("briefsetu-sidebar") === "compact");
+    try {
+      const key = `briefsetu_welcomed_${role}`;
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, "1");
+        setShowWelcome(true);
+        const timer = window.setTimeout(() => setShowWelcome(false), 850);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }, [role]);
+  const toggleSidebar = () => {
+    localStorage.setItem("briefsetu-sidebar", collapsed ? "expanded" : "compact");
+    collapse(!collapsed);
+  };
+
+  const path = usePathname();
   const navItems = role === "freelancer" ? FREELANCER_NAV : AGENCY_NAV;
 
   useEffect(() => {
@@ -113,10 +156,17 @@ export function AppShell({
     if (activeDemo) {
       const ds = loadDemoState();
       setUnreadCount(ds.notifications.filter((n) => !n.read).length);
-      if (ds.agencyProfile.logoUrl) setAgencyLogo(ds.agencyProfile.logoUrl);
+      const demoName = role === "agency" ? ds.agencyProfile.name : ds.freelancerProfile.name;
+      const demoAvatar =
+        role === "agency"
+          ? ds.agencyProfile.logoUrl && !ds.agencyProfile.logoUrl.includes("briefsetu-logo")
+            ? ds.agencyProfile.logoUrl
+            : generateMonogramAvatar(demoName, "agency")
+          : generateMonogramAvatar(demoName, "freelancer");
+      setProfile({ name: demoName, avatar: demoAvatar, items: [] });
       return;
     }
-    fetch("/api/notifications", { credentials: "include", cache: "no-store" })
+    fetch("/api/notifications?events&unread", { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (typeof j?.data?.unreadCount === "number") {
@@ -125,34 +175,72 @@ export function AppShell({
       })
       .catch(() => null);
 
-    if (role === "agency") {
+    if (path !== "/agency/dashboard") {
       fetch("/api/auth/me", { credentials: "include", cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
-          if (j?.data?.avatarUrl) setAgencyLogo(j.data.avatarUrl);
+          if (j?.data) {
+            const loadedName = j.data.profile?.company_name || j.data.fullName || role;
+            const rawAvatar = j.data.avatarUrl;
+            const resolvedAvatar =
+              rawAvatar && !rawAvatar.includes("briefsetu-logo")
+                ? rawAvatar
+                : generateMonogramAvatar(loadedName, role === "agency" ? "agency" : "freelancer");
+            setProfile({
+              accountId: j.data.id,
+              name: loadedName,
+              avatar: resolvedAvatar,
+              items: [],
+            });
+          }
         })
         .catch(() => null);
     }
-  }, [role]);
+  }, [role, path]);
 
+  useEffect(() => {
+    function refresh() {
+      if (getDemoRole()) {
+        setUnreadCount(loadDemoState().notifications.filter((n) => !n.read).length);
+        return;
+      }
+      fetch("/api/notifications?events&unread", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((j) => setUnreadCount(j.data?.unreadCount ?? 0))
+        .catch(() => null);
+    }
+    window.addEventListener("inbox-change", refresh);
+    const timer = setInterval(refresh, 30000);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("inbox-change", refresh);
+    };
+  }, []);
   const handleSignOut = async () => {
+    if (!demoRole && !(await fetch("/api/auth/logout", { method: "POST" }).catch(() => null))?.ok) {
+      setLogoutError(true);
+      return;
+    }
+    sessionStorage.removeItem("briefsetu_global_ai_chat_v1");
+    sessionStorage.removeItem("briefsetu_welcomed_agency");
+    sessionStorage.removeItem("briefsetu_welcomed_freelancer");
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith("briefsetu_chat:")) sessionStorage.removeItem(key);
     clearDemoSession();
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+
     router.push("/login");
     router.refresh();
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-[#0b1322] px-3 py-6">
+    <div className="ws-sidebar flex h-full overflow-y-auto flex-col justify-between bg-[#0b1322] px-3 py-6">
       <div>
-        <Link href="/" className="mb-8 flex items-center gap-2.5 px-2">
-          <img
-            src="/briefsetu-logo.jpg"
-            alt="Brief Setu"
-            className="h-9 w-9 rounded-xl object-cover border border-slate-700"
-          />
+        <Link href="/" className="ws-brand mb-5 flex flex-col items-center gap-1.5">
+          <div className="flex items-center gap-2.5">
+            <BriefMark className="h-9 w-9 text-[#6cdbca]" />
+            <span className="text-lg font-bold tracking-tight text-white">Brief Setu</span>
+          </div>
           <div>
-            <span className="text-sm font-semibold tracking-tight text-white">Brief Setu</span>
             <span className="block text-[10px] font-semibold uppercase tracking-[.12em] text-cyan-300">
               {role === "freelancer" ? "Freelancer" : "Client / Agency"}
             </span>
@@ -160,13 +248,16 @@ export function AppShell({
         </Link>
 
         <Suspense fallback={<div className="space-y-1 px-3 py-2 text-xs text-slate-400">Loading...</div>}>
-          <SidebarNavLinks navItems={navItems} onNavigate={() => setMobileOpen(false)} />
+          <ApplicationSidebar navItems={navItems} onNavigate={() => setMobileOpen(false)} />
         </Suspense>
       </div>
 
       <div className="border-t border-slate-800 pt-4 px-2 space-y-2">
         <div className="rounded-xl border border-slate-800/80 bg-[#111d31]/60 px-3 py-2 text-[11px] text-slate-400">
-          Role: <span className="font-semibold text-cyan-300">{role === "agency" ? "Agency Account" : "Freelancer Account"}</span>
+          Role:{" "}
+          <span className="font-semibold text-cyan-300">
+            {role === "agency" ? "Agency Account" : "Freelancer Account"}
+          </span>
         </div>
         <button
           type="button"
@@ -180,7 +271,24 @@ export function AppShell({
   );
 
   return (
-    <div className="workspace-shell flex min-h-screen bg-[#070b14] text-slate-100">
+    <div
+      data-overview={!!dashboard}
+      data-collapsed={collapsed}
+      data-area={path.split("/")[2]}
+      data-editor={path.endsWith("/brief")}
+      className="workspace-shell flex min-h-screen bg-[#070b14] text-slate-100"
+    >
+      {showWelcome && (
+        <div className="ws-welcome-overlay" role="status" aria-label="Entering workspace">
+          <div className="ws-welcome-card">
+            <BriefMark className="h-14 w-14 text-[#6cdbca]" />
+            <p className="text-base font-semibold tracking-tight text-white">
+              {role === "agency" ? "Welcome to your Agency Workspace" : "Welcome to your Freelancer Workspace"}
+            </p>
+            <span className="text-xs text-cyan-300/90">Preparing your briefs &amp; activity…</span>
+          </div>
+        </div>
+      )}
       {/* Desktop Sidebar */}
       <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 border-r border-slate-800 bg-[#0b1322] lg:block">
         {sidebarContent}
@@ -188,94 +296,50 @@ export function AppShell({
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <div className="relative z-10 w-64 max-w-[80vw] bg-[#0b1322] shadow-xl">
-            <button
-              aria-label="Close navigation"
-              onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            {sidebarContent}
-          </div>
-        </div>
+        <Drawer label="Workspace navigation" onClose={() => setMobileOpen(false)}>
+          {sidebarContent}
+        </Drawer>
       )}
-
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#080f1d]/85 backdrop-blur-xl">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-10">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                aria-label="Open navigation"
-                onClick={() => setMobileOpen(true)}
-                className="rounded-xl border border-slate-700 bg-[#111d31] p-2 text-slate-300 hover:bg-slate-800 lg:hidden"
+        <ApplicationHeader
+          role={role}
+          data={{
+            ...(dashboard ?? profile),
+            items: [...navItems, ...(dashboard?.items ?? results ?? [])],
+            onSearch: searchRecords,
+            loading: searching,
+          }}
+          collapse={toggleSidebar}
+          collapsed={collapsed}
+          menu={() => setMobileOpen(true)}
+          count={unreadCount}
+          demo={!!demoRole}
+          logout={handleSignOut}
+        />
+        {searchError && <p role="alert">Workspace records unavailable. Focus search to retry.</p>}
+        {logoutError && <p role="alert">Sign out failed. Please try again.</p>}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 lg:px-10 lg:py-9 animate-fade-up">
+          {!dashboard && (
+            <div className="ws-page">
+              <PageHeader
+                title={title}
+                description={subtitle}
+                eyebrow={demoRole ? "Demo workspace · Sample data" : undefined}
               >
-                <Menu className="h-4 w-4" />
-              </button>
-              <div className="min-w-0">
-                <h1 className="truncate text-lg sm:text-xl font-semibold tracking-[-.035em] text-slate-900">
-                  {title}
-                </h1>
-                {subtitle && <p className="truncate text-xs sm:text-[13px] text-slate-400">{subtitle}</p>}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {role === "agency" && (
-                <Link
-                  href="/agency/profile"
-                  title="Agency Profile"
-                  className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-cyan-400/60 bg-slate-900 shadow-xs transition-transform hover:scale-105"
-                >
-                  <img
-                    src={agencyLogo}
-                    alt="Agency Profile"
-                    className="h-full w-full object-cover"
-                  />
-                </Link>
-              )}
-              <Link
-                href={role === "agency" ? "/agency/progress" : "/freelancer/dashboard"}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-[#111d31] text-slate-200 hover:bg-slate-800"
-                title={role === "agency" ? "Collaborator Progress" : "Notifications"}
-              >
-                <Bell className="h-4 w-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
-              <ThemeToggle className="px-2 sm:px-3" />
-              {actions}
-            </div>
-          </div>
-          {demoRole && (
-            <div className="border-t border-amber-500/30 bg-amber-500/15 px-4 py-2 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
-              <span>
-                <strong>Demo Mode ({demoRole.toUpperCase()})</strong> — Isolated sample data. Production records are not modified.
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetDemoState();
-                    window.location.reload();
-                  }}
-                  className="rounded border border-amber-400/40 px-2 py-0.5 font-medium hover:bg-amber-500/20 cursor-pointer"
-                >
-                  Reset Demo Data
-                </button>
-              </div>
+                {actions && <div className="ws-controls">{actions}</div>}
+              </PageHeader>
             </div>
           )}
-        </header>
-
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 lg:px-10 lg:py-9 animate-fade-up">
           {children}
         </main>
+        {role === "agency" && !demoRole && !dashboard && profile.accountId && (
+          <AiBriefAssistant
+            key={profile.accountId + path}
+            accountId={profile.accountId}
+            projectId={path.match(/^\/agency\/projects\/([^/]+)/)?.[1]}
+          />
+        )}
       </div>
     </div>
   );

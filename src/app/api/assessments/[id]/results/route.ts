@@ -2,10 +2,7 @@ import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth/guards";
 import { ok, fail, handleApiError } from "@/lib/api/response";
 
-export async function GET(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function GET(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireAuth();
     if (auth.error) return auth.error;
@@ -14,6 +11,15 @@ export async function GET(
     const { searchParams } = new URL(req.url);
     const freelancerId = searchParams.get("freelancerId");
 
+    if (auth.ctx.role === "agency") {
+      const { data } = await auth.ctx.supabase
+        .from("assessments")
+        .select("id")
+        .eq("id", assessmentId)
+        .eq("created_by", auth.ctx.userId)
+        .maybeSingle();
+      if (!data) return fail("FORBIDDEN", "Assessment owner required", 403);
+    }
     let query = auth.ctx.supabase
       .from("assessment_results")
       .select("*")

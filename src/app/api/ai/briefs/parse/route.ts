@@ -1,9 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth/guards";
-import {
-  aiParseBriefRequestSchema,
-  structuredBriefDataSchema,
-} from "@/lib/validations/projects";
+import { aiParseBriefRequestSchema, structuredBriefDataSchema } from "@/lib/validations/projects";
 import { ok, fail, handleApiError } from "@/lib/api/response";
 
 /**
@@ -12,11 +9,14 @@ import { ok, fail, handleApiError } from "@/lib/api/response";
  * `structuredBriefDataSchema`, and optionally persists to `project_briefs`.
  * The AI developer can swap `buildFallbackStructuredBrief` with their LLM call.
  */
-function buildStructuredBriefFromPrompt(rawPrompt: string, context?: {
-  industry?: string;
-  budgetRange?: string;
-  deadline?: string;
-}) {
+function buildStructuredBriefFromPrompt(
+  rawPrompt: string,
+  context?: {
+    industry?: string;
+    budgetRange?: string;
+    deadline?: string;
+  },
+) {
   const trimmed = rawPrompt.trim();
   return structuredBriefDataSchema.parse({
     summary: trimmed.slice(0, 280),
@@ -48,7 +48,9 @@ function buildStructuredBriefFromPrompt(rawPrompt: string, context?: {
       },
     ],
     risksAndAssumptions: [
-      context?.deadline ? `Target deadline context: ${context.deadline}` : "Timeline assumes timely agency feedback",
+      context?.deadline
+        ? `Target deadline context: ${context.deadline}`
+        : "Timeline assumes timely agency feedback",
     ],
   });
 }
@@ -61,12 +63,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = aiParseBriefRequestSchema.parse(body);
 
-    const structuredData = buildStructuredBriefFromPrompt(
-      parsed.rawPrompt,
-      parsed.context
-    );
+    const structuredData = buildStructuredBriefFromPrompt(parsed.rawPrompt, parsed.context);
 
     if (parsed.projectId) {
+      const { data: owned } = await auth.ctx.supabase
+        .from("projects")
+        .select("id")
+        .eq("id", parsed.projectId)
+        .eq("agency_id", auth.ctx.userId)
+        .maybeSingle();
+      if (!owned) return fail("FORBIDDEN", "Project unavailable", 403);
       const { data: existing } = await auth.ctx.supabase
         .from("project_briefs")
         .select("id, version")

@@ -3,10 +3,7 @@ import { requireAuth } from "@/lib/auth/guards";
 import { updateProjectSchema } from "@/lib/validations/projects";
 import { ok, fail, handleApiError } from "@/lib/api/response";
 
-export async function GET(
-  _req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function GET(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireAuth();
     if (auth.error) return auth.error;
@@ -16,22 +13,21 @@ export async function GET(
       .from("projects")
       .select("*, project_briefs(*)")
       .eq("id", id)
+      .eq(auth.ctx.role === "agency" ? "agency_id" : "freelancer_id", auth.ctx.userId)
       .single();
 
     if (error || !data) {
       return fail("NOT_FOUND", "Project not found.", 404);
     }
 
+    if (auth.ctx.role === "freelancer" && !data.project_briefs?.approved_by_agency) data.project_briefs = null;
     return ok(data);
   } catch (error) {
     return handleApiError(error);
   }
 }
 
-export async function PATCH(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireAuth(["agency"]);
     if (auth.error) return auth.error;
@@ -66,10 +62,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
-  _req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireAuth(["agency"]);
     if (auth.error) return auth.error;

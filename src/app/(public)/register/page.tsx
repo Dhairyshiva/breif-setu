@@ -1,12 +1,15 @@
 "use client";
+import { DemoAccess } from "../DemoAccess";
 
-import { useState } from "react";
+import { requestedWorkspace, workspaceDestination, workspaceRole } from "@/lib/workspace-navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { BriefMark } from "@/components/shared/BriefBrand";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { UserRole } from "@/types";
@@ -21,11 +24,32 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
 
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const route = requestedWorkspace(location.search);
+    setRole(route ? workspaceRole(route) : params.get("role") === "agency" ? "agency" : "freelancer");
+    const errors: Record<string, string> = {
+      configuration: "Supabase is not configured.",
+      profile: "Your profile could not be initialized. Check database permissions.",
+      missing_oauth_code: "Google sign-in was cancelled or returned no code.",
+      oauth_failed: "Google sign-in failed. Please restart sign-in.",
+      oauth_exception: "Sign-in service unavailable.",
+      provider: "Google sign-in is disabled in Supabase.",
+    };
+    if (params.has("error")) setError(errors[params.get("error")!] ?? "Sign-in failed.");
+  }, []);
   const handleGoogleSignUp = async () => {
     setError(null);
     setOauthLoading(true);
     try {
+      const settings = await fetch("/api/auth/providers", { cache: "no-store" });
+      if (!settings.ok) throw Error("Cannot check sign-in providers. Check Supabase configuration.");
+      if (!(await settings.json()).google)
+        throw Error(
+          "Google sign-in is disabled in Supabase. Use email or ask the project owner to enable Google.",
+        );
       const supabase = createBrowserSupabaseClient();
+
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -37,11 +61,7 @@ export default function RegisterPage() {
         setOauthLoading(false);
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Google OAuth is not configured yet in Supabase.",
-      );
+      setError(err instanceof Error ? err.message : "Google OAuth is not configured yet in Supabase.");
       setOauthLoading(false);
     }
   };
@@ -67,6 +87,11 @@ export default function RegisterPage() {
         setError(json?.error?.message ?? "Registration failed.");
         return;
       }
+      if (json?.data?.emailConfirmationRequired) {
+        setError("Check your email to confirm your account before signing in.");
+        return;
+      }
+      document.cookie = "briefsetu_demo_role=; Max-Age=0; path=/";
       router.push(role === "freelancer" ? "/freelancer/profile" : "/agency/profile");
       router.refresh();
     } catch {
@@ -81,10 +106,18 @@ export default function RegisterPage() {
       <ThemeToggle className="absolute right-4 top-4 sm:right-8 sm:top-8" />
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
+          <Link
+            href="/"
+            aria-label="Brief Setu home"
+            className="mx-auto mb-3 inline-flex items-center justify-center rounded-xl transition-transform hover:scale-105"
+          >
+            <BriefMark className="h-11 w-11 text-[#087d79]" />
+          </Link>
           <CardTitle className="text-xl">Create your account</CardTitle>
           <CardDescription>Choose how you collaborate on BriefSetu</CardDescription>
         </CardHeader>
         <CardContent>
+          <DemoAccess />
           <div className="mb-5 grid grid-cols-2 gap-3">
             <button
               type="button"
@@ -191,7 +224,7 @@ export default function RegisterPage() {
 
           <p className="mt-5 text-center text-xs text-slate-500">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-blue-600 hover:underline">
+            <Link href={"/login?role=" + role} className="font-medium text-blue-600 hover:underline">
               Sign in
             </Link>
           </p>

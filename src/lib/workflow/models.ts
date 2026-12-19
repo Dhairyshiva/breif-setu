@@ -77,6 +77,8 @@ export interface MissingInfoRecord {
 }
 
 export interface PlatformNotification {
+  communityId?: string;
+  assessmentId?: string;
   id: string;
   type:
     | "assignment_invite"

@@ -19,10 +19,45 @@ export default function FreelancerProjectWorkspacePage() {
   const params = useParams<{ id: string }>();
   const projectId = params?.id || "proj-1";
 
+  const [deliveries, setDeliveries] = useState<
+    { id: string; name: string; url: string; approvalStatus: string }[]
+  >([]);
+  const [uploading, setUploading] = useState(false);
+  const [fileNotice, setFileNotice] = useState("");
+  const refreshFiles = useCallback(async () => {
+    if (getDemoRole()) return;
+    const response = await fetch("/api/projects/" + projectId + "/attachments", { cache: "no-store" }).catch(
+      () => null,
+    );
+    if (response?.ok) setDeliveries((await response.json()).data);
+    else setFileNotice("Could not load files.");
+  }, [projectId]);
+  useEffect(() => {
+    void refreshFiles();
+  }, [refreshFiles]);
+  async function submitFile(file: File) {
+    setUploading(true);
+    setFileNotice("");
+    const body = new FormData();
+    body.set("file", file);
+    try {
+      const res = await fetch("/api/projects/" + projectId + "/attachments", { method: "POST", body });
+      const json = await res.json();
+      if (!res.ok) throw Error(json.error?.message || "Upload failed.");
+      setFileNotice("Deliverable submitted for review.");
+      await refreshFiles();
+    } catch (e) {
+      setFileNotice(e instanceof Error ? e.message : "Upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
   const [project, setProject] = useState<Project | null>(null);
   const [assignments, setAssignments] = useState<any[]>([]);
   const [chatInput, setChatInput] = useState("");
-  const [chatMessages, setChatMessages] = useState<Array<{ id: string; sender: string; text: string; time: string }>>([]);
+  const [chatMessages, setChatMessages] = useState<
+    Array<{ id: string; sender: string; text: string; time: string }>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +75,7 @@ export default function FreelancerProjectWorkspacePage() {
         setChatMessages(
           ds.messages
             .filter((m) => m.projectId === proj.id)
-            .map((m) => ({ id: m.id, sender: m.senderName, text: m.text, time: m.time }))
+            .map((m) => ({ id: m.id, sender: m.senderName, text: m.text, time: m.time })),
         );
         setLoading(false);
         return;
@@ -63,7 +98,7 @@ export default function FreelancerProjectWorkspacePage() {
               sender: m.users?.full_name || "Collaborator",
               text: m.content,
               time: new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            }))
+            })),
           );
         }
       }
@@ -97,7 +132,10 @@ export default function FreelancerProjectWorkspacePage() {
           time: now,
         });
         saveDemoState(ds);
-        setChatMessages((prev) => [...prev, { id: String(Date.now()), sender: ds.freelancerProfile.name, text, time: now }]);
+        setChatMessages((prev) => [
+          ...prev,
+          { id: String(Date.now()), sender: ds.freelancerProfile.name, text, time: now },
+        ]);
         setChatInput("");
         return;
       }
@@ -174,7 +212,8 @@ export default function FreelancerProjectWorkspacePage() {
                 </p>
               ) : (
                 assignments.map((a) => {
-                  const stKey: AssignmentLifecycleStatus = a.meta?.lifecycleStatus ?? a.lifecycleStatus ?? "pending_acceptance";
+                  const stKey: AssignmentLifecycleStatus =
+                    a.meta?.lifecycleStatus ?? a.lifecycleStatus ?? "pending_acceptance";
                   const st = LIFECYCLE_STATUS_META[stKey] ?? LIFECYCLE_STATUS_META.pending_acceptance;
                   const reviewComment = a.meta?.reviewComments ?? a.reviewComments;
                   const criteria = a.meta?.evaluationCriteria ?? a.evaluationCriteria;
@@ -185,7 +224,9 @@ export default function FreelancerProjectWorkspacePage() {
                         <h4 className="font-semibold text-sm text-slate-900">{a.title}</h4>
                         <Badge variant={st.variant}>{st.label}</Badge>
                       </div>
-                      <p className="text-sm text-slate-600">{a.cleanDescription || a.description || "No description provided."}</p>
+                      <p className="text-sm text-slate-600">
+                        {a.cleanDescription || a.description || "No description provided."}
+                      </p>
                       {instructions && (
                         <p className="text-xs text-slate-500">
                           <strong>Submission Instructions:</strong> {instructions}
@@ -225,8 +266,37 @@ export default function FreelancerProjectWorkspacePage() {
         </div>
 
         {/* Project Chat */}
+        {!getDemoRole() && (
+          <Card className="p-5 space-y-3">
+            <h2 className="font-semibold">Files & deliverables</h2>
+            {deliveries.map((file) => (
+              <div key={file.id} className="flex justify-between gap-2">
+                <a className="underline text-violet-600" href={file.url} download={file.name}>
+                  {file.name}
+                </a>
+                <span>{file.approvalStatus}</span>
+              </div>
+            ))}
+            <label className="block text-sm">
+              Submit work · up to 25 MB
+              <input
+                type="file"
+                disabled={uploading}
+                className="mt-2 block border p-2"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void submitFile(file);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <p role="status">{uploading ? "Uploading…" : fileNotice}</p>
+          </Card>
+        )}
         <Card>
-          <CardHeader><CardTitle>Project Collaboration Chat</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Project Collaboration Chat</CardTitle>
+          </CardHeader>
           <CardContent className="space-y-4">
             <div className="max-h-60 overflow-y-auto space-y-2.5 rounded-lg bg-slate-50 p-3 border border-slate-200">
               {chatMessages.length === 0 ? (

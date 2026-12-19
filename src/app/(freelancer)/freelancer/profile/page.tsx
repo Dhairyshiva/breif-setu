@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { generateMonogramAvatar } from "@/lib/avatar";
 import type { FreelancerProfile } from "@/types";
 
 export default function FreelancerProfilePage() {
@@ -52,6 +53,7 @@ export default function FreelancerProfilePage() {
           bio: profile.bio,
           location: profile.location,
           hourlyRate: profile.hourlyRate,
+          portfolioUrl: profile.portfolio[0]?.summary || "",
           availability: mappedAvailability,
           skills: profile.skills.map((s) => s.name),
         };
@@ -66,6 +68,7 @@ export default function FreelancerProfilePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName: profile.name,
+          portfolioUrl: profile.portfolio[0]?.summary || null,
           headline: profile.headline,
           bio: profile.bio,
           skills: profile.skills.map((s) => s.name),
@@ -114,15 +117,17 @@ export default function FreelancerProfilePage() {
     >
       <div className="space-y-6 max-w-4xl">
         {error && <ErrorState message={error} />}
-        {saved && <SuccessBanner message="Profile saved to database! Clients can now see your updated rate and skills." />}
+        {saved && <SuccessBanner message="Profile saved." />}
 
         {/* Summary Header Card */}
         <Card>
           <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-stone-900 text-white text-xl font-semibold">
-                {profile.name.split(" ").map((n) => n[0]).join("")}
-              </div>
+              <img
+                src={generateMonogramAvatar(profile.name, "freelancer")}
+                alt={profile.name}
+                className="h-16 w-16 shrink-0 rounded-full object-cover shadow-sm"
+              />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-semibold text-stone-900">{profile.name}</h2>
@@ -133,7 +138,7 @@ export default function FreelancerProfilePage() {
                 <p className="text-sm text-stone-600">{profile.headline}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-500">
                   <MapPin className="h-3.5 w-3.5" /> {profile.location} •{" "}
-                  <span className="font-semibold text-stone-900">${profile.hourlyRate}/hr</span>
+                  <span className="font-semibold text-stone-900">₹{profile.hourlyRate}/hr</span>
                 </p>
               </div>
             </div>
@@ -149,10 +154,7 @@ export default function FreelancerProfilePage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-stone-700">Full Name</label>
-                <Input
-                  value={profile.name}
-                  onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                />
+                <Input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-stone-700">City / Location</label>
@@ -163,7 +165,7 @@ export default function FreelancerProfilePage() {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-stone-700">Hourly Charge (USD / hr)</label>
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">Hourly Charge (INR ₹ / hr)</label>
                 <Input
                   type="number"
                   min={5}
@@ -199,11 +201,22 @@ export default function FreelancerProfilePage() {
             </div>
 
             <div>
+              <label className="block text-sm mb-4">
+                Portfolio link
+                <Input
+                  placeholder="https://…"
+                  type="url"
+                  value={profile.portfolio[0]?.summary ?? ""}
+                  onChange={(e) =>
+                    setProfile({
+                      ...profile,
+                      portfolio: [{ id: "link", title: "Portfolio", tag: "Portfolio", summary: e.target.value }],
+                    })
+                  }
+                />
+              </label>
               <label className="mb-1.5 block text-xs font-medium text-stone-700">About / Bio</label>
-              <Textarea
-                value={profile.bio}
-                onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-              />
+              <Textarea value={profile.bio} onChange={(e) => setProfile({ ...profile, bio: e.target.value })} />
             </div>
           </CardContent>
         </Card>

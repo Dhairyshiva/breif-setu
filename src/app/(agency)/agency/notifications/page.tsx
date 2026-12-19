@@ -1,4 +1,5 @@
 "use client";
+import { ActivityFeed } from "@/components/shared/ActivityFeed";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -12,7 +13,11 @@ import { Input } from "@/components/ui/input";
 import { getDemoRole, loadDemoState, saveDemoState } from "@/lib/demo/store";
 import type { MissingInfoRecord } from "@/lib/workflow/models";
 
-const TIER_ORDER: Array<{ tier: MissingInfoRecord["tier"]; title: string; badge: "warning" | "blue" | "default" }> = [
+const TIER_ORDER: Array<{
+  tier: MissingInfoRecord["tier"];
+  title: string;
+  badge: "warning" | "blue" | "default";
+}> = [
   { tier: "mandatory", title: "1. Mandatory Missing Information", badge: "warning" },
   { tier: "recommended", title: "2. Recommended Additional Information", badge: "blue" },
   { tier: "optional", title: "3. Optional Information", badge: "default" },
@@ -63,7 +68,9 @@ export default function AgencyNotificationsPage() {
       if (getDemoRole()) {
         const ds = loadDemoState();
         ds.missingInfo = ds.missingInfo.map((m) =>
-          m.id === item.id ? { ...m, status: markResolved ? "resolved" : m.status, currentValue: value ?? m.currentValue } : m
+          m.id === item.id
+            ? { ...m, status: markResolved ? "resolved" : m.status, currentValue: value ?? m.currentValue }
+            : m,
         );
         saveDemoState(ds);
         setAlerts(ds.missingInfo);
@@ -102,7 +109,7 @@ export default function AgencyNotificationsPage() {
   return (
     <AppShell
       role="agency"
-      title="Missing Information Alerts"
+      title="Notifications"
       subtitle="AI-detected gaps separated into Mandatory, Recommended, and Optional requirements"
       actions={
         <Button size="sm" variant="outline" onClick={loadAlerts} disabled={loading}>
@@ -114,10 +121,14 @@ export default function AgencyNotificationsPage() {
       {error && <ErrorState message={error} onRetry={loadAlerts} />}
       {notice && <SuccessBanner message={notice} />}
 
+      <ActivityFeed />
       {loading ? (
         <LoadingState rows={3} />
       ) : alerts.length === 0 ? (
-        <EmptyState title="All clear" description="No missing information detected across your projects or assignments." />
+        <EmptyState
+          title="All clear"
+          description="No missing information detected across your projects or assignments."
+        />
       ) : (
         <div className="space-y-6 max-w-4xl">
           {TIER_ORDER.map(({ tier, title, badge }) => {
@@ -149,7 +160,8 @@ export default function AgencyNotificationsPage() {
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">
                               Project: {a.projectTitle}
-                              {a.assignmentTitle ? ` • Assignment: ${a.assignmentTitle}` : ""} • Identified {a.identifiedAt}
+                              {a.assignmentTitle ? ` • Assignment: ${a.assignmentTitle}` : ""} • Identified{" "}
+                              {a.identifiedAt}
                             </p>
                             <p className="text-sm text-slate-600 mt-1">{a.whyRequired}</p>
                           </div>
@@ -190,8 +202,13 @@ export default function AgencyNotificationsPage() {
 
                       {expandedId === a.id && (
                         <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
-                          <span>Completion Status: <strong>{a.status}</strong> • Tier: <strong>{a.tier}</strong></span>
-                          <Link href={`/agency/projects/${a.projectId}/brief`} className="font-medium text-blue-600 hover:underline">
+                          <span>
+                            Completion Status: <strong>{a.status}</strong> • Tier: <strong>{a.tier}</strong>
+                          </span>
+                          <Link
+                            href={`/agency/projects/${a.projectId}/brief`}
+                            className="font-medium text-blue-600 hover:underline"
+                          >
                             Open Project Brief →
                           </Link>
                         </div>

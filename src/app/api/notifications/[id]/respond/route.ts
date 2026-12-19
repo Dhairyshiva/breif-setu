@@ -2,21 +2,14 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/guards";
 import { ok, fail, handleApiError } from "@/lib/api/response";
-import {
-  LIFECYCLE_STATUS_META,
-  parseTaskDescription,
-  serializeTaskDescription,
-} from "@/lib/workflow/models";
+import { LIFECYCLE_STATUS_META, parseTaskDescription, serializeTaskDescription } from "@/lib/workflow/models";
 
 const respondSchema = z.object({
   decision: z.enum(["accept", "reject"]),
   rejectionReason: z.string().max(1000).optional(),
 });
 
-export async function POST(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireAuth();
     if (auth.error) return auth.error;
@@ -29,6 +22,14 @@ export async function POST(
     const decodedId = decodeURIComponent(id);
     const [, targetId] = decodedId.includes("::") ? decodedId.split("::") : ["task-invite", decodedId];
 
+    if (decodedId.startsWith("workspace::")) {
+      const { error } = await supabase.rpc("respond_workspace_invite", {
+        invite: targetId,
+        accept_invite: parsed.decision === "accept",
+      });
+      if (error) return fail("BAD_REQUEST", "Invitation is no longer available.", 400);
+      return ok({ decision: parsed.decision });
+    }
     const { data: task, error: tErr } = await supabase
       .from("tasks")
       .select("*, projects!inner(id, title, agency_id, freelancer_id)")
@@ -46,11 +47,7 @@ export async function POST(
 
     const { text, meta } = parseTaskDescription(task.description);
     if (meta.lifecycleStatus !== "pending_acceptance") {
-      return fail(
-        "CONFLICT",
-        `This assignment has already been ${meta.lifecycleStatus.replace("_", " ")}.`,
-        409
-      );
+      return fail("CONFLICT", `This assignment has already been ${meta.lifecycleStatus.replace("_", " ")}.`, 409);
     }
 
     const nextStatus = parsed.decision === "accept" ? "accepted" : "draft";

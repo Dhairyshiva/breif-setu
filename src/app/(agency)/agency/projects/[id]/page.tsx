@@ -1,4 +1,5 @@
 "use client";
+import { ActivityFeed } from "@/components/shared/ActivityFeed";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -69,7 +70,7 @@ export default function AgencyProjectWorkspacePage() {
               sender: m.senderName,
               text: m.text,
               time: m.time,
-            }))
+            })),
         );
       } else {
         const [attRes, msgRes] = await Promise.all([
@@ -85,7 +86,7 @@ export default function AgencyProjectWorkspacePage() {
               sender: m.sender?.full_name || "Collaborator",
               text: m.content,
               time: new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            }))
+            })),
           );
         }
       }
@@ -106,19 +107,21 @@ export default function AgencyProjectWorkspacePage() {
     setProject({ ...project, status: nextStatus as Project["status"] });
     if (getDemoRole()) {
       const ds = loadDemoState();
-      ds.projects = ds.projects.map((p) =>
-        p.id === projectId ? { ...p, status: nextStatus } : p
-      );
+      ds.projects = ds.projects.map((p) => (p.id === projectId ? { ...p, status: nextStatus } : p));
       saveDemoState(ds);
       setNotice(`Project status updated to ${nextStatus.replace("_", " ")}.`);
       return;
     }
-    await fetch(`/api/projects/${projectId}`, {
+    const response = await fetch(`/api/projects/${projectId}`, {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: nextStatus }),
     }).catch(() => null);
+    if (!response?.ok) {
+      setNotice("Project status was not saved.");
+      return;
+    }
     setNotice(`Project status updated.`);
   };
 
@@ -277,7 +280,9 @@ export default function AgencyProjectWorkspacePage() {
                 <span className="flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5" /> Deadline: {project.dueDate}
                 </span>
-                <span>Progress: {pct}% ({doneCount}/{project.tasks.length} tasks)</span>
+                <span>
+                  Progress: {pct}% ({doneCount}/{project.tasks.length} tasks)
+                </span>
               </div>
               <p className="text-sm text-slate-700">{project.brief.overview}</p>
             </div>
@@ -293,11 +298,7 @@ export default function AgencyProjectWorkspacePage() {
                   </option>
                 ))}
               </select>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => handleStatusUpdate("revision_requested")}
-              >
+              <Button size="sm" variant="outline" onClick={() => handleStatusUpdate("revision_requested")}>
                 <RotateCcw className="h-3.5 w-3.5" /> Request Revision
               </Button>
               <Button size="sm" onClick={() => handleStatusUpdate("completed")}>
@@ -313,7 +314,10 @@ export default function AgencyProjectWorkspacePage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-base">Approved Brief &amp; Deliverables</CardTitle>
-                <Link href={`/agency/projects/${projectId}/brief`} className="text-xs text-indigo-400 hover:underline">
+                <Link
+                  href={`/agency/projects/${projectId}/brief`}
+                  className="text-xs text-indigo-400 hover:underline"
+                >
                   Edit in AI Brief Editor
                 </Link>
               </CardHeader>
@@ -377,6 +381,7 @@ export default function AgencyProjectWorkspacePage() {
 
           {/* Right: Files + Project Discussion */}
           <div className="lg:col-span-5 space-y-6">
+            <ActivityFeed project={projectId} />
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">

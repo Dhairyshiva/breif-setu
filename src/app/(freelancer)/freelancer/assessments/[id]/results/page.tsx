@@ -1,4 +1,5 @@
 "use client";
+import { getDemoRole, loadDemoState, saveDemoState } from "@/lib/demo/store";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -21,6 +22,29 @@ export default function FreelancerAssessmentResultsPage() {
   useEffect(() => {
     let active = true;
     async function load() {
+      if (getDemoRole()) {
+        const state = loadDemoState();
+        const sub = state.assessmentSubmissions?.find(
+          (s) => s.assessmentId === assessmentId && s.freelancerName === state.freelancerProfile.name,
+        );
+        if (sub && sub.score != null)
+          setResults([
+            {
+              id: sub.id,
+              assessmentId,
+              assessmentTitle: sub.assessmentTitle,
+              candidateName: sub.freelancerName,
+              score: sub.score,
+              percentile: 0,
+              status:
+                sub.status === "passed" ? "passed" : sub.status === "not_passed" ? "needs_improvement" : "review",
+              feedback: sub.reviewerComments ?? "",
+              completedAt: sub.submittedAt ?? "",
+            },
+          ]);
+        setLoading(false);
+        return;
+      }
       if (assessmentId !== "asm-1") {
         const res = await fetch(`/api/assessments/${assessmentId}/results`, {
           credentials: "include",
@@ -38,17 +62,21 @@ export default function FreelancerAssessmentResultsPage() {
                 candidateName: "You",
                 score: Number(r.score),
                 percentile: Number(r.score),
-                status: r.passed ? "passed" : "review",
-                feedback: r.feedback?.summary || "Evaluated against rubric.",
+                status:
+                  r.feedback?.decision === "not_passed" ? "needs_improvement" : r.passed ? "passed" : "review",
+                feedback:
+                  [r.feedback?.decision?.replaceAll("_", " "), r.feedback?.reviewerComments, r.feedback?.summary]
+                    .filter(Boolean)
+                    .join(" · ") || "No comments yet.",
                 completedAt: (r.evaluated_at || "").slice(0, 10),
-              }))
+              })),
             );
             setLoading(false);
             return;
           }
         }
       }
-      const fallback = await api.getAssessmentResults();
+      const fallback: AssessmentResult[] = [];
       if (active) {
         setResults(fallback);
         setLoading(false);
@@ -63,7 +91,7 @@ export default function FreelancerAssessmentResultsPage() {
   if (loading || results.length === 0) {
     return (
       <AppShell role="freelancer" title="Assessment Results">
-        <LoadingState rows={2} />
+        {loading ? <LoadingState rows={2} /> : "No result available yet. Check back after review."}
       </AppShell>
     );
   }
@@ -86,7 +114,13 @@ export default function FreelancerAssessmentResultsPage() {
           <CardContent className="p-6 flex items-center justify-between">
             <div>
               <Badge variant={res.status === "passed" ? "success" : "warning"} className="mb-2">
-                <CheckCircle2 className="h-3 w-3" /> {res.status === "passed" ? "Passed" : "Under Review"} • Score {res.score}%
+                <CheckCircle2 className="h-3 w-3" />{" "}
+                {res.status === "passed"
+                  ? "Passed"
+                  : String(res.status) === "needs_improvement"
+                    ? "Not passed"
+                    : "Under review"}{" "}
+                • Score {res.score}%
               </Badge>
               <h2 className="text-3xl font-semibold text-slate-900">{res.score}%</h2>
               <p className="mt-1 text-xs text-slate-500">Completed on {res.completedAt}</p>

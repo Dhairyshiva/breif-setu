@@ -95,6 +95,8 @@ export interface TaskItem {
 }
 
 export interface Project {
+  updatedAt?: string;
+  freelancerName?: string;
   id: string;
   title: string;
   agencyName: string;

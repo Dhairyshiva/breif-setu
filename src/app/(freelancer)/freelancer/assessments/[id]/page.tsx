@@ -1,4 +1,5 @@
 "use client";
+import { getDemoRole, loadDemoState, saveDemoState } from "@/lib/demo/store";
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -16,26 +17,63 @@ export default function AssessmentInterfacePage() {
   const params = useParams<{ id: string }>();
   const assessmentId = params?.id || "asm-1";
   const [assessment, setAssessment] = useState<Assessment | null>(null);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [answers, setAnswers] = useState<Record<string, string>>({});
 
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api.getAssessment(assessmentId).then(setAssessment);
+    if (getDemoRole()) {
+      const state = loadDemoState(),
+        item = state.assessments.find((t) => t.id === assessmentId);
+      if (!item) {
+        setError("Assessment unavailable.");
+        return;
+      }
+      setAssessment({
+        id: item.id,
+        title: item.title,
+        durationMinutes: item.timeLimitMinutes,
+        agencyName: state.agencyProfile.name,
+        communityName: "Demo workspace",
+        difficulty: item.difficulty === "advanced" ? "Advanced" : "Intermediate",
+        skills: [],
+        questions: item.questions.map((q) => ({ ...q, options: q.options ?? [] })),
+      });
+      return;
+    }
+    api
+      .getAssessment(assessmentId)
+      .then(setAssessment)
+      .catch(() => setError("Unable to load assessment."));
   }, [assessmentId]);
 
   const handleSubmit = async () => {
-    if (assessment && assessment.id !== "asm-1") {
-      const answerStrings: Record<string, string> = {};
-      for (const q of assessment.questions) {
-        const idx = answers[q.id];
-        if (idx !== undefined && q.options[idx] !== undefined) {
-          answerStrings[q.id] = q.options[idx];
-        }
-      }
-      await fetch(`/api/assessments/${assessment.id}/submissions`, {
+    if (assessment && getDemoRole()) {
+      const state = loadDemoState();
+      (state.assessmentSubmissions ??= []).unshift({
+        id: crypto.randomUUID(),
+        assessmentId: assessment.id,
+        assessmentTitle: assessment.title,
+        freelancerName: state.freelancerProfile.name,
+        freelancerEmail: "",
+        skillsEvaluated: assessment.skills,
+        status: "submitted",
+        submittedAt: new Date().toISOString(),
+        submissionText: Object.values(answers).join("\n"),
+      });
+      saveDemoState(state);
+    } else if (assessment) {
+      setBusy(true);
+      const response = await fetch(`/api/assessments/${assessment.id}/submissions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: answerStrings }),
+        body: JSON.stringify({ answers }),
       }).catch(() => null);
+      if (!response?.ok) {
+        setBusy(false);
+        setError("Submission failed. Your answers are still here. Please retry.");
+        return;
+      }
     }
     router.push(`/freelancer/assessments/${assessment?.id || "asm-1"}/results`);
   };
@@ -43,12 +81,12 @@ export default function AssessmentInterfacePage() {
   if (!assessment) {
     return (
       <AppShell role="freelancer" title="Skill Assessment">
-        <LoadingState rows={3} />
+        {error || <LoadingState rows={3} />}
       </AppShell>
     );
   }
 
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = Object.values(answers).filter((v) => v.trim()).length;
   const total = assessment.questions.length;
 
   return (
@@ -64,13 +102,15 @@ export default function AssessmentInterfacePage() {
     >
       <div className="space-y-6 max-w-3xl">
         <div className="flex items-center justify-between text-xs text-slate-500">
-          <span>Progress: {answeredCount} of {total} answered</span>
-          <span>{Math.round((answeredCount / total) * 100)}%</span>
+          <span>
+            Progress: {answeredCount} of {total} answered
+          </span>
+          <span>{Math.round((answeredCount / Math.max(total, 1)) * 100)}%</span>
         </div>
         <div className="h-2 w-full rounded-full bg-slate-200">
           <div
             className="h-2 rounded-full bg-blue-600 transition-all"
-            style={{ width: `${(answeredCount / total) * 100}%` }}
+            style={{ width: `${(answeredCount / Math.max(total, 1)) * 100}%` }}
           />
         </div>
 
@@ -82,13 +122,23 @@ export default function AssessmentInterfacePage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
+              {!q.options.length && (
+                <textarea
+                  aria-label={q.prompt}
+                  className="w-full border p-4"
+                  rows={5}
+                  placeholder="Write your answer or share a work link"
+                  value={answers[q.id] ?? ""}
+                  onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
+                />
+              )}
               {q.options.map((opt, oIdx) => {
-                const selected = answers[q.id] === oIdx;
+                const selected = answers[q.id] === opt;
                 return (
                   <button
                     key={opt}
                     type="button"
-                    onClick={() => setAnswers({ ...answers, [q.id]: oIdx })}
+                    onClick={() => setAnswers({ ...answers, [q.id]: opt })}
                     className={`w-full rounded-lg border px-4 py-2.5 text-left text-sm transition-colors cursor-pointer ${
                       selected
                         ? "border-blue-600 bg-blue-50 text-blue-800 font-medium"
@@ -104,7 +154,8 @@ export default function AssessmentInterfacePage() {
         ))}
 
         <div className="flex justify-end">
-          <Button onClick={handleSubmit}>
+          {error && <p role="alert">{error}</p>}
+          <Button disabled={busy || !total || answeredCount !== total} onClick={handleSubmit}>
             Submit Assessment
           </Button>
         </div>

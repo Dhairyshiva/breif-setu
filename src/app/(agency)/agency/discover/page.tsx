@@ -1,4 +1,5 @@
 "use client";
+import { InviteFreelancerPopover } from "@/components/shared/InviteFreelancerPopover";
 
 import { useEffect, useState } from "react";
 import { Briefcase, CheckCircle2, Clock, MapPin, Search, Star, X } from "lucide-react";
@@ -20,10 +21,7 @@ const CATEGORIES = [
   "AI & Automation",
 ];
 
-const PROJECT_THEMES = CATEGORIES.filter((c) => c !== "All").concat([
-  "Brand Campaign",
-  "Custom Theme",
-]);
+const PROJECT_THEMES = CATEGORIES.filter((c) => c !== "All").concat(["Brand Campaign", "Custom Theme"]);
 
 const TALENT = [
   {
@@ -32,7 +30,7 @@ const TALENT = [
     role: "Senior UI/UX & Product Designer",
     category: "UI/UX Design",
     location: "Bengaluru, India",
-    rate: "$65/hr",
+    rate: "₹1,400/hr",
     experience: "7+ yrs",
     completedProjects: 34,
     availability: "Available now",
@@ -47,7 +45,7 @@ const TALENT = [
     role: "Full-Stack Website Developer",
     category: "Website Making",
     location: "Singapore / Remote",
-    rate: "$75/hr",
+    rate: "₹1,800/hr",
     experience: "6+ yrs",
     completedProjects: 28,
     availability: "Available now",
@@ -62,7 +60,7 @@ const TALENT = [
     role: "Commercial Video Editor & Motion Artist",
     category: "Video Editing",
     location: "Mumbai, India",
-    rate: "$45/hr",
+    rate: "₹950/hr",
     experience: "5+ yrs",
     completedProjects: 52,
     availability: "Available this week",
@@ -77,7 +75,7 @@ const TALENT = [
     role: "Brand Identity & Logo Designer",
     category: "Logo Designing",
     location: "Berlin / Remote",
-    rate: "$55/hr",
+    rate: "₹1,200/hr",
     experience: "8+ yrs",
     completedProjects: 47,
     availability: "Available now",
@@ -92,7 +90,7 @@ const TALENT = [
     role: "AI & Automation Specialist",
     category: "AI & Automation",
     location: "Hyderabad / Remote",
-    rate: "$80/hr",
+    rate: "₹2,000/hr",
     experience: "6+ yrs",
     completedProjects: 31,
     availability: "Available now",
@@ -107,7 +105,7 @@ const TALENT = [
     role: "Mobile App Developer",
     category: "Mobile App",
     location: "Pune / Remote",
-    rate: "$70/hr",
+    rate: "₹1,600/hr",
     experience: "7+ yrs",
     completedProjects: 29,
     availability: "Available this week",
@@ -122,7 +120,7 @@ const TALENT = [
     role: "Product Designer & Researcher",
     category: "UI/UX Design",
     location: "Delhi / Remote",
-    rate: "$72/hr",
+    rate: "₹1,650/hr",
     experience: "6+ yrs",
     completedProjects: 26,
     availability: "Available now",
@@ -137,7 +135,7 @@ const TALENT = [
     role: "Frontend & Webflow Developer",
     category: "Website Making",
     location: "Madrid / Remote",
-    rate: "$68/hr",
+    rate: "₹1,500/hr",
     experience: "5+ yrs",
     completedProjects: 22,
     availability: "Available this week",
@@ -152,7 +150,7 @@ const TALENT = [
     role: "Video Editor & Motion Designer",
     category: "Video Editing",
     location: "Chennai / Remote",
-    rate: "$50/hr",
+    rate: "₹1,100/hr",
     experience: "6+ yrs",
     completedProjects: 38,
     availability: "Available now",
@@ -167,7 +165,7 @@ const TALENT = [
     role: "Brand & Visual Identity Designer",
     category: "Logo Designing",
     location: "Dubai / Remote",
-    rate: "$60/hr",
+    rate: "₹1,300/hr",
     experience: "7+ yrs",
     completedProjects: 33,
     availability: "Available now",
@@ -182,7 +180,7 @@ const TALENT = [
     role: "iOS & Android App Engineer",
     category: "Mobile App",
     location: "Taipei / Remote",
-    rate: "$78/hr",
+    rate: "₹1,900/hr",
     experience: "8+ yrs",
     completedProjects: 35,
     availability: "Available now",
@@ -197,7 +195,7 @@ const TALENT = [
     role: "AI Workflow Engineer",
     category: "AI & Automation",
     location: "Lisbon / Remote",
-    rate: "$88/hr",
+    rate: "₹2,200/hr",
     experience: "5+ yrs",
     completedProjects: 19,
     availability: "Available this week",
@@ -210,16 +208,19 @@ const TALENT = [
 
 export default function AgencyDiscoverFreelancersPage() {
   const [selectedCategory, setSelectedCategory] = useState("All");
+  useEffect(()=>{setQuery(new URLSearchParams(location.search).get("q")??"")},[]);
   const [query, setQuery] = useState("");
   const [invited, setInvited] = useState<string | null>(null);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteStatusMap, setInviteStatusMap] = useState<
     Record<string, "idle" | "inviting" | "invited" | "failed">
   >({});
-  const [talentList, setTalentList] = useState<Array<(typeof TALENT)[number] & { isReal?: boolean }>>(TALENT);
+  const [talentList, setTalentList] = useState<Array<(typeof TALENT)[number] & { isReal?: boolean }>>([]);
   const [projects, setProjects] = useState<Array<{ id: string; title: string }>>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [inviteModalTalent, setInviteModalTalent] = useState<((typeof TALENT)[number] & { isReal?: boolean }) | null>(null);
+  const [inviteModalTalent, setInviteModalTalent] = useState<
+    ((typeof TALENT)[number] & { isReal?: boolean }) | null
+  >(null);
   const [selectedTheme, setSelectedTheme] = useState<string>("Website Making");
   const [customTheme, setCustomTheme] = useState<string>("");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
@@ -227,6 +228,7 @@ export default function AgencyDiscoverFreelancersPage() {
 
   useEffect(() => {
     if (getDemoRole()) {
+      setTalentList(TALENT);
       const ds = loadDemoState();
       setProjects(ds.projects.map((p) => ({ id: p.id, title: p.title })));
       if (ds.projects.length > 0) {
@@ -245,19 +247,19 @@ export default function AgencyDiscoverFreelancersPage() {
             id: f.user_id,
             isReal: true,
             name: f.users?.full_name || f.users?.email || "Freelancer",
-            role: f.headline || "Verified Freelancer",
+            role: f.headline || "Freelancer",
             category: "All",
             location: "Remote",
-            rate: f.hourly_rate ? `$${f.hourly_rate}/hr` : "TBD",
-            experience: `${f.experience_years ?? 1}+ yrs`,
+            rate: f.hourly_rate ? `₹${f.hourly_rate}/hr` : "TBD",
+            experience: `${f.experience_years ?? 0}+ yrs`,
             completedProjects: 0,
             availability: f.availability_status || "Available now",
-            score: 95,
+            score: 0,
             bio: f.bio || "Registered BriefSetu freelancer.",
-            portfolio: f.portfolio_url ? [f.portfolio_url] : ["Portfolio on file"],
+            portfolio: f.portfolio_url ? [f.portfolio_url] : [],
             skills: Array.isArray(f.skills) && f.skills.length > 0 ? f.skills : ["General"],
           }));
-          setTalentList([...realMapped, ...TALENT]);
+          setTalentList(realMapped);
         }
       })
       .catch(() => null);
@@ -279,9 +281,7 @@ export default function AgencyDiscoverFreelancersPage() {
     const current = inviteStatusMap[t.id];
     if (current === "inviting" || current === "invited") return;
     const defaultTheme =
-      t.category && t.category !== "All" && PROJECT_THEMES.includes(t.category)
-        ? t.category
-        : "Website Making";
+      t.category && t.category !== "All" && PROJECT_THEMES.includes(t.category) ? t.category : "Website Making";
     setSelectedTheme(defaultTheme);
     setCustomTheme("");
     setSelectedProjectId(activeProjectId ?? "__new__");
@@ -303,8 +303,7 @@ export default function AgencyDiscoverFreelancersPage() {
       if (getDemoRole()) {
         const ds = loadDemoState();
         const projTitle =
-          ds.projects.find((p) => p.id === targetProjectId)?.title ??
-          `${themeLabel} Collaboration with ${t.name}`;
+          ds.projects.find((p) => p.id === targetProjectId)?.title ?? `${themeLabel} Collaboration with ${t.name}`;
         ds.notifications.unshift({
           id: `notif-${Date.now()}`,
           type: "project_invite",
@@ -390,7 +389,8 @@ export default function AgencyDiscoverFreelancersPage() {
   };
 
   const filtered = talentList.filter((t) => {
-    const matchesCategory = selectedCategory === "All" || t.category === selectedCategory;
+    const matchesCategory =
+      selectedCategory === "All" || t.category === selectedCategory || t.skills.includes(selectedCategory);
     const matchesQuery =
       t.name.toLowerCase().includes(query.toLowerCase()) ||
       t.role.toLowerCase().includes(query.toLowerCase()) ||
@@ -415,7 +415,10 @@ export default function AgencyDiscoverFreelancersPage() {
         {/* Category Selector & Search */}
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            {CATEGORIES.map((cat) => (
+            {(talentList.some((t) => t.isReal)
+              ? ["All", ...new Set(talentList.flatMap((t) => t.skills))]
+              : CATEGORIES
+            ).map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -461,7 +464,10 @@ export default function AgencyDiscoverFreelancersPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3.5">
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-teal-500 text-white font-semibold">
-                        {t.name.split(" ").map((n) => n[0]).join("")}
+                        {t.name
+                          .split(" ")
+                          .map((n) => n[0])
+                          .join("")}
                       </div>
                       <div>
                         <h3 className="text-base font-semibold text-slate-900">{t.name}</h3>
@@ -469,7 +475,7 @@ export default function AgencyDiscoverFreelancersPage() {
                       </div>
                     </div>
                     <Badge variant="success">
-                      <CheckCircle2 className="h-3 w-3" /> {t.score}% Score
+                      <CheckCircle2 className="h-3 w-3" /> {t.isReal ? "Profile" : t.score + "% Score"}
                     </Badge>
                   </div>
 
@@ -485,7 +491,9 @@ export default function AgencyDiscoverFreelancersPage() {
                     </div>
                     <div>
                       <span className="text-slate-400 block">Projects</span>
-                      <span className="font-semibold text-slate-900">{t.completedProjects} done</span>
+                      <span className="font-semibold text-slate-900">
+                        {t.isReal ? t.availability : t.completedProjects + " done"}
+                      </span>
                     </div>
                     <div>
                       <span className="text-slate-400 block">Status</span>
@@ -515,7 +523,9 @@ export default function AgencyDiscoverFreelancersPage() {
                   {/* Skills & Location */}
                   <div className="flex flex-wrap gap-1.5">
                     {t.skills.map((s) => (
-                      <Badge key={s} variant="blue">{s}</Badge>
+                      <Badge key={s} variant="blue">
+                        {s}
+                      </Badge>
                     ))}
                   </div>
 
@@ -529,9 +539,7 @@ export default function AgencyDiscoverFreelancersPage() {
                       if (status === "invited") {
                         return (
                           <div className="flex flex-wrap items-center gap-2">
-                            {invitedTheme && (
-                              <Badge variant="blue">Theme: {invitedTheme}</Badge>
-                            )}
+                            {invitedTheme && <Badge variant="blue">Theme: {invitedTheme}</Badge>}
                             <Button
                               size="sm"
                               disabled
@@ -553,6 +561,7 @@ export default function AgencyDiscoverFreelancersPage() {
                           </Button>
                         );
                       }
+                      if (t.isReal) return <InviteFreelancerPopover defaultFreelancer={t} buttonLabel="Invite" />;
                       return (
                         <Button
                           size="sm"
@@ -569,12 +578,8 @@ export default function AgencyDiscoverFreelancersPage() {
                       <div className="absolute right-0 bottom-full z-40 mb-2 w-80 rounded-xl border border-indigo-500/40 bg-slate-900/95 p-4 text-slate-100 shadow-2xl backdrop-blur-xl space-y-3">
                         <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2">
                           <div>
-                            <h4 className="text-xs font-bold text-white">
-                              Invite {inviteModalTalent.name}
-                            </h4>
-                            <p className="text-[11px] text-slate-400">
-                              Pick project theme &amp; target project
-                            </p>
+                            <h4 className="text-xs font-bold text-white">Invite {inviteModalTalent.name}</h4>
+                            <p className="text-[11px] text-slate-400">Pick project theme &amp; target project</p>
                           </div>
                           <button
                             type="button"
@@ -630,11 +635,7 @@ export default function AgencyDiscoverFreelancersPage() {
                         </div>
 
                         <div className="flex items-center justify-end gap-2 pt-1">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setInviteModalTalent(null)}
-                          >
+                          <Button size="sm" variant="outline" onClick={() => setInviteModalTalent(null)}>
                             Cancel
                           </Button>
                           <Button
@@ -645,11 +646,7 @@ export default function AgencyDiscoverFreelancersPage() {
                                 selectedTheme === "Custom Theme"
                                   ? customTheme.trim() || "Custom Project"
                                   : selectedTheme;
-                              handleInvite(
-                                inviteModalTalent,
-                                finalTheme,
-                                selectedProjectId || null,
-                              );
+                              handleInvite(inviteModalTalent, finalTheme, selectedProjectId || null);
                             }}
                           >
                             Send Invitation

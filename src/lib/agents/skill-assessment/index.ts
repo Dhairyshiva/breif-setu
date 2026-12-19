@@ -10,7 +10,10 @@ import {
 import { scoreSubmissionDeterministically } from "./scorer";
 
 function extractJsonObject(raw: string): unknown {
-  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
   if (start === -1 || end === -1) throw new Error("No JSON object found in AI response");
@@ -18,7 +21,7 @@ function extractJsonObject(raw: string): unknown {
 }
 
 const aiQuestionsResponseSchema = z.object({
-  questions: z.array(generatedQuestionSchema),
+  questions: z.array(generatedQuestionSchema).min(1),
 });
 
 const aiFeedbackResponseSchema = z.object({
@@ -28,79 +31,59 @@ const aiFeedbackResponseSchema = z.object({
     z.object({
       issue: z.string(),
       howToFix: z.string(),
-    })
+    }),
   ),
 });
 
-export async function generateSkillAssessment(
-  input: z.infer<typeof generateAssessmentInputSchema>
-) {
+export async function generateSkillAssessment(input: z.infer<typeof generateAssessmentInputSchema>) {
   const llm = getLanguageModel();
   if (llm) {
-    try {
-      const { text } = await generateText({
-        model: llm.model,
-        maxOutputTokens: 4096,
-        system: [
-          "You are BRIEFSETU's Skill Assessment Designer.",
-          "Return ONLY valid JSON: { \"questions\": [ { id, type: 'mcq'|'short_answer'|'practical', skill, difficulty: 'beginner'|'intermediate'|'advanced', prompt, options?: string[], correctAnswer?: string, evaluationCriteria, points } ] }.",
-          "Generate practical, job-relevant questions/tasks aligned with the agency's requirements and rubric.",
-        ].join("\n"),
-        prompt: JSON.stringify(input),
-      });
-      const object = aiQuestionsResponseSchema.parse(extractJsonObject(text));
+    for (let attempt = 0; attempt < 2; attempt++)
+      try {
+        const { text } = await generateText({
+          model: llm.model,
+          maxOutputTokens: 4096,
+          system: [
+            "You are BRIEFSETU's Skill Assessment Designer.",
+            "Return ONLY valid JSON: { \"questions\": [ { id, type: 'mcq'|'short_answer'|'practical', skill, difficulty: 'beginner'|'intermediate'|'advanced', prompt, options?: string[], correctAnswer?: string, evaluationCriteria, points } ] }.",
+            "Generate practical, job-relevant questions/tasks aligned with the agency's requirements and rubric.",
+          ].join("\n"),
+          prompt: JSON.stringify(input),
+        });
+        const raw = extractJsonObject(text) as { questions?: Record<string, unknown>[] };
+        const object = aiQuestionsResponseSchema.parse({
+          questions: raw.questions?.map((q, i) => ({
+            ...q,
+            id: String(q.id ?? i + 1),
+            difficulty: String(q.difficulty ?? input.desiredSkillLevel).toLowerCase(),
+            options: q.type === "mcq" ? q.options : undefined,
+            correctAnswer: typeof q.correctAnswer === "string" ? q.correctAnswer : undefined,
+            evaluationCriteria: Array.isArray(q.evaluationCriteria)
+              ? q.evaluationCriteria.join("; ")
+              : String(q.evaluationCriteria ?? ""),
+            points: Number(q.points ?? 25),
+          })),
+        });
+        if (
+          object.questions.length !== input.questionCount ||
+          new Set(object.questions.map((q) => q.id)).size !== object.questions.length
+        )
+          throw Error("Incomplete question set");
 
-      return {
-        questions: object.questions.slice(0, input.questionCount),
-        passingThreshold: input.passingThreshold,
-        rubric: input.rubric,
-        aiMode: "llm" as const,
-      };
-    } catch {
-      // Fall through to deterministic template
-    }
+        return {
+          questions: object.questions.slice(0, input.questionCount),
+          passingThreshold: input.passingThreshold,
+          rubric: input.rubric,
+          aiMode: "llm" as const,
+        };
+      } catch (e) {
+        if (attempt === 1)
+          throw Error(
+            "The AI provider could not generate a valid assessment. Check model access, quota and requirements.",
+          );
+      }
   }
-
-  const ptsEach = Math.max(10, Math.round(100 / input.questionCount));
-  const questions: GeneratedQuestion[] = [];
-  for (let i = 0; i < input.questionCount; i++) {
-    const skill = input.requiredSkills[i % input.requiredSkills.length];
-    const criterion = input.rubric[i % input.rubric.length];
-    if (i % 2 === 0) {
-      questions.push({
-        id: `q_${i + 1}`,
-        type: "mcq",
-        skill,
-        difficulty: input.desiredSkillLevel,
-        prompt: `[${skill}] Which practice best satisfies "${criterion.criterion}" for: ${input.agencyRequirements.slice(0, 100)}?`,
-        options: [
-          `Follow ${criterion.criterion} standards with verified deliverables`,
-          "Skip validation and deliver unreviewed drafts",
-          "Ignore agency brief constraints",
-        ],
-        correctAnswer: `Follow ${criterion.criterion} standards with verified deliverables`,
-        evaluationCriteria: criterion.description || criterion.criterion,
-        points: ptsEach,
-      });
-    } else {
-      questions.push({
-        id: `q_${i + 1}`,
-        type: "short_answer",
-        skill,
-        difficulty: input.desiredSkillLevel,
-        prompt: `[${skill}] Outline your step-by-step approach to deliver "${criterion.criterion}" (${criterion.description || "production quality"}).`,
-        evaluationCriteria: criterion.description || criterion.criterion,
-        points: ptsEach,
-      });
-    }
-  }
-
-  return {
-    questions,
-    passingThreshold: input.passingThreshold,
-    rubric: input.rubric,
-    aiMode: "deterministic_fallback" as const,
-  };
+  throw Error("Configure an AI provider to generate assessments.");
 }
 
 export async function evaluateSkillSubmission(params: {
@@ -114,13 +97,14 @@ export async function evaluateSkillSubmission(params: {
     params.questions,
     params.rubric,
     params.answers,
-    params.passingThreshold
+    params.passingThreshold,
   );
 
   const disclaimer =
     "This AI-assisted evaluation measures performance on the submitted tasks against the agency rubric. It does not perfectly verify overall professional ability; agencies can perform human review.";
 
   const llm = getLanguageModel();
+  let aiMode = "rubric";
   let qualitative = {
     subjectiveFeedback: deterministic.passed
       ? "Submission meets the agency rubric threshold."
@@ -142,7 +126,7 @@ export async function evaluateSkillSubmission(params: {
         model: llm.model,
         maxOutputTokens: 4096,
         system:
-          "Return ONLY valid JSON: { \"subjectiveFeedback\": string, \"strengths\": string[], \"improvementAreas\": [{ \"issue\": string, \"howToFix\": string }] }. Provide thorough, constructive, context-aware explanations. Do NOT invent or override the numeric score.",
+          'Return ONLY valid JSON: { "subjectiveFeedback": string, "strengths": string[], "improvementAreas": [{ "issue": string, "howToFix": string }] }. Provide thorough, constructive, context-aware explanations. Do NOT invent or override the numeric score.',
         prompt: JSON.stringify({
           deterministic,
           questions: params.questions.map((q) => ({ id: q.id, skill: q.skill, prompt: q.prompt })),
@@ -150,12 +134,14 @@ export async function evaluateSkillSubmission(params: {
         }),
       });
       qualitative = aiFeedbackResponseSchema.parse(extractJsonObject(text));
+      aiMode = "llm";
     } catch {
       // Keep deterministic qualitative feedback
     }
   }
 
   return {
+    aiMode,
     objectiveScore: deterministic.objectiveScore,
     maxScore: deterministic.maxScore,
     percentage: deterministic.percentage,

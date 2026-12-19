@@ -1,18 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  Award,
-  CheckCircle2,
-  Clock,
-  Eye,
-  FileCheck2,
-  Plus,
-  RefreshCw,
-  Send,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { Award, CheckCircle2, Clock, Eye, FileCheck2, Plus, RefreshCw, Send, Sparkles, Users } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { EmptyState, ErrorState, LoadingState, SuccessBanner } from "@/components/shared/StatusState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,13 +11,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { getDemoRole, loadDemoState, saveDemoState } from "@/lib/demo/store";
 
 type SubmissionStatus =
-  | "invited"
-  | "not_started"
-  | "in_progress"
-  | "submitted"
-  | "under_review"
-  | "passed"
-  | "not_passed";
+  "invited" | "not_started" | "in_progress" | "submitted" | "under_review" | "passed" | "not_passed";
 
 interface GeneratedQuestion {
   id: string;
@@ -54,7 +37,10 @@ interface SubmissionCard {
   submissionText?: string;
 }
 
-const STATUS_META: Record<SubmissionStatus, { label: string; variant: "default" | "blue" | "warning" | "success" | "danger" }> = {
+const STATUS_META: Record<
+  SubmissionStatus,
+  { label: string; variant: "default" | "blue" | "warning" | "success" | "danger" }
+> = {
   invited: { label: "Invited", variant: "default" },
   not_started: { label: "Not Started", variant: "default" },
   in_progress: { label: "In Progress", variant: "blue" },
@@ -94,13 +80,45 @@ export default function AgencyAssessmentsPage() {
   const [assessments, setAssessments] = useState<any[]>([]);
   const [submissions, setSubmissions] = useState<SubmissionCard[]>([]);
   const [activeSubmission, setActiveSubmission] = useState<SubmissionCard | null>(null);
-  const [manualScore, setManualScore] = useState<number>(85);
+  const [candidate, setCandidate] = useState("");
+  const [decision, setDecision] = useState("all");
+  const [since, setSince] = useState("");
+  useEffect(() => {
+    if (activeTab === "published" && location.hash) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "center" });
+    }
+  }, [activeTab, assessments]);
+  const [target, setTarget] = useState("");
+  const filtered = submissions.filter(
+    (s) =>
+      (!target || target === s.assessmentId) &&
+      [s.freelancerName, s.assessmentTitle, ...s.skillsEvaluated]
+        .join(" ")
+        .toLowerCase()
+        .includes(candidate.toLowerCase()) &&
+      (decision === "all" || decision === s.status || (decision === "pending" && ["submitted","under_review"].includes(s.status))) &&
+      (!since || String(s.submittedAt ?? "").slice(0, 10) >= since),
+  );
+  const [manualScore, setManualScore] = useState<number>(0);
   const [reviewerNote, setReviewerNote] = useState("");
   const [decisionStatus, setDecisionStatus] = useState<SubmissionStatus>("passed");
 
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  function inspectSubmission(s: SubmissionCard) {
+    setActiveSubmission(s);
+    setManualScore(s.score ?? 0);
+    setReviewerNote(s.reviewerComments ?? "");
+    setDecisionStatus(s.status === "submitted" ? "under_review" : s.status);
+  }
+
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("submission");
+    const row = submissions.find((entry) => entry.id === id);
+    if (row) inspectSubmission(row);
+  }, [submissions]);
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
@@ -137,36 +155,16 @@ export default function AgencyAssessmentsPage() {
             id: f.user_id,
             name: f.users?.full_name || f.users?.email || "Freelancer",
             role: f.headline || "BriefSetu Freelancer",
-          }))
+          })),
         );
       }
       if (aRes.ok) {
         const aList = (await aRes.json())?.data ?? [];
         setAssessments(aList);
-        if (aList[0]?.id) {
-          const rRes = await fetch(`/api/assessments/${aList[0].id}/results`, {
-            credentials: "include",
-            cache: "no-store",
-          }).catch(() => null);
-          if (rRes?.ok) {
-            const rJson = await rRes.json();
-            const mapped: SubmissionCard[] = (rJson?.data ?? []).map((r: any) => ({
-              id: r.id,
-              assessmentId: aList[0].id,
-              assessmentTitle: aList[0].title,
-              freelancerName: r.freelancer?.full_name || "Candidate",
-              freelancerEmail: r.freelancer?.email || "",
-              skillsEvaluated: aList[0].skill_tags ?? ["Core Skill"],
-              status: r.passed ? "passed" : "submitted",
-              submittedAt: r.evaluated_at,
-              score: r.total_score,
-              aiFeedback: r.ai_feedback,
-              reviewerComments: r.reviewer_comments || "",
-              submissionText: r.submission_summary || "Submitted practical assessment.",
-            }));
-            setSubmissions(mapped);
-          }
-        }
+        const response = await fetch("/api/assessments?submissions", { cache: "no-store" });
+        if (!response.ok) throw Error("Cannot load submissions");
+        const items: SubmissionCard[] = (await response.json()).data;
+        setSubmissions(items);
       }
     } catch {
       setError("Failed to load assessments workspace.");
@@ -176,6 +174,10 @@ export default function AgencyAssessmentsPage() {
   }, []);
 
   useEffect(() => {
+    setTarget(new URLSearchParams(location.search).get("assessment") ?? "");
+    if(new URLSearchParams(location.search).get("status")==="pending") setDecision("pending");
+    const tab = new URLSearchParams(location.search).get("tab");
+    if (tab === "published" || tab === "review") setActiveTab(tab);
     loadWorkspace();
   }, [loadWorkspace]);
 
@@ -218,23 +220,25 @@ export default function AgencyAssessmentsPage() {
           const json = await res.json();
           const d = json?.data;
           if (d) {
-            setAsmTitle(d.title || (isVideo ? "Short-Form Video Editing & Color Grading Assessment" : "Practical Skill Assessment"));
-            setRequiredSkills(
-              Array.isArray(d.skillTags) && d.skillTags.length > 0
-                ? d.skillTags.join(", ")
-                : isVideo
-                ? "Premiere Pro, Storytelling, Transitions, Color Grading, Social Reels"
-                : "Core Domain Execution"
-            );
-            setObjectives(d.objectives || "Evaluate real-world execution, pacing/quality, and decision rationale.");
+            const skills = [
+              ...new Set<string>((d.questions ?? []).map((q: { skill: string }) => q.skill).filter(Boolean)),
+            ];
+            setAsmTitle(d.title || (skills[0] || skillPrompt.slice(0, 60)) + " · Practical assessment");
+            setRequiredSkills(skills.join(", "));
+            setObjectives(d.objectives || skillPrompt);
             setDurationMinutes(d.durationMinutes || 45);
             setCriteriaText(
-              d.criteriaSummary ||
-                "40% Technical Execution • 35% Creative / Problem-Solving • 25% Explanation & Format"
+              (d.rubric ?? [])
+                .map((item: { weight: number; criterion: string }) => item.weight + "% " + item.criterion)
+                .join(" · "),
             );
             if (Array.isArray(d.questions) && d.questions.length > 0) {
               setQuestions(d.questions);
-              setNotice("AI generated an editable assessment overview and practical test.");
+              setNotice(
+                d.aiMode === "llm"
+                  ? "Review the generated draft before publishing."
+                  : "AI unavailable. Review this rule-based draft before publishing.",
+              );
               return;
             }
           }
@@ -242,36 +246,56 @@ export default function AgencyAssessmentsPage() {
       }
 
       // Tailored structured generation (works in Demo Mode and as fallback)
+      if (!getDemoRole()) {
+        setError("Assessment generation unavailable. Check AI configuration or requirements.");
+        return;
+      }
       if (isVideo) {
         setAsmTitle("Short-Form Social Reel & Premiere Pro Practical Assessment");
         setRequiredSkills("Premiere Pro, Storytelling, Transitions, Color Grading, Instagram Reels (9:16)");
-        setObjectives("Verify rhythmic pacing, clean transitions, color consistency, and ability to explain creative cuts.");
+        setObjectives(
+          "Verify rhythmic pacing, clean transitions, color consistency, and ability to explain creative cuts.",
+        );
         setDurationMinutes(60);
-        setCriteriaText("40% Pacing & Transitions • 30% Color Grading & Audio Sync • 20% Hook & Storytelling • 10% Export Specs (9:16, MP4)");
+        setCriteriaText(
+          "40% Pacing & Transitions • 30% Color Grading & Audio Sync • 20% Hook & Storytelling • 10% Export Specs (9:16, MP4)",
+        );
         setQuestions([
           {
             id: "q1",
             type: "practical",
-            prompt: "Edit a 25–30 second vertical 9:16 sample reel using beat-synced cuts, smooth speed-ramp transitions, and Lumetri color grading.",
+            prompt:
+              "Edit a 25–30 second vertical 9:16 sample reel using beat-synced cuts, smooth speed-ramp transitions, and Lumetri color grading.",
             points: 50,
           },
           {
             id: "q2",
             type: "file_submission",
-            prompt: "Upload your exported 1080x1920 MP4 render and Premiere Pro project file (.prproj) or timeline screenshot.",
+            prompt:
+              "Upload your exported 1080x1920 MP4 render and Premiere Pro project file (.prproj) or timeline screenshot.",
             points: 25,
           },
           {
             id: "q3",
             type: "short_answer",
-            prompt: "Explain your hook choice in the first 3 seconds, transition timing, and color-grading LUT/curve decisions.",
+            prompt:
+              "Explain your hook choice in the first 3 seconds, transition timing, and color-grading LUT/curve decisions.",
             points: 25,
           },
         ]);
       } else {
         setAsmTitle(`Practical Assessment: ${skillPrompt.slice(0, 48)}`);
-        setRequiredSkills(skillPrompt.split(/[,.;]+/).slice(0, 4).map((s) => s.trim()).filter(Boolean).join(", ") || "Core Skill");
-        setObjectives("Assess hands-on problem solving, tool fluency, and structured communication under realistic project constraints.");
+        setRequiredSkills(
+          skillPrompt
+            .split(/[,.;]+/)
+            .slice(0, 4)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .join(", ") || "Core Skill",
+        );
+        setObjectives(
+          "Assess hands-on problem solving, tool fluency, and structured communication under realistic project constraints.",
+        );
         setDurationMinutes(45);
         setCriteriaText("45% Practical Task Accuracy • 35% Architecture / Craft • 20% Clear Rationale");
         setQuestions([
@@ -284,7 +308,8 @@ export default function AgencyAssessmentsPage() {
           {
             id: "q2",
             type: "scenario",
-            prompt: "A client provides incomplete assets 24 hours before launch. Outline your triage plan and quality checklist.",
+            prompt:
+              "A client provides incomplete assets 24 hours before launch. Outline your triage plan and quality checklist.",
             points: 25,
           },
           {
@@ -295,7 +320,7 @@ export default function AgencyAssessmentsPage() {
           },
         ]);
       }
-      setNotice("AI generated an editable assessment overview and practical test.");
+      setNotice("Review the generated draft before publishing.");
     } finally {
       setGenerating(false);
     }
@@ -339,7 +364,10 @@ export default function AgencyAssessmentsPage() {
               assessmentTitle: asmTitle,
               freelancerName: f?.name || "Invited Freelancer",
               freelancerEmail: "invited@demo.local",
-              skillsEvaluated: requiredSkills.split(",").map((s) => s.trim()).filter(Boolean),
+              skillsEvaluated: requiredSkills
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean),
               status: "invited",
             };
           });
@@ -366,11 +394,13 @@ export default function AgencyAssessmentsPage() {
         setNotice(
           publishMode === "community"
             ? `Assessment "${asmTitle}" published to community and members notified.`
-            : `Assessment invitations sent to ${selectedFreelancerIds.length || 1} freelancer(s).`
+            : `Assessment invitations sent to ${selectedFreelancerIds.length || 1} freelancer(s).`,
         );
         return;
       }
 
+      if (publishMode === "community" ? !selectedCommunityId : !selectedFreelancerIds.length)
+        throw Error("Select a destination first.");
       const res = await fetch("/api/assessments", {
         method: "POST",
         credentials: "include",
@@ -378,12 +408,16 @@ export default function AgencyAssessmentsPage() {
         body: JSON.stringify({
           title: asmTitle,
           description: `${objectives}\n\nCriteria: ${criteriaText}`,
-          skillTags: requiredSkills.split(",").map((s) => s.trim()).filter(Boolean),
+          skillTags: requiredSkills
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
           difficulty: proficiency,
           passingScore: 75,
           timeLimitMinutes: durationMinutes,
           communityId: publishMode === "community" && selectedCommunityId ? selectedCommunityId : undefined,
           questions,
+          invitedIds: publishMode === "freelancers" ? selectedFreelancerIds : undefined,
           isPublished: true,
         }),
       });
@@ -393,7 +427,7 @@ export default function AgencyAssessmentsPage() {
       setNotice(
         publishMode === "community"
           ? `Assessment "${asmTitle}" published to selected community.`
-          : `Assessment "${asmTitle}" published and invitations recorded.`
+          : `Assessment "${asmTitle}" published and invitations recorded.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not publish assessment.");
@@ -402,7 +436,7 @@ export default function AgencyAssessmentsPage() {
     }
   };
 
-  const handleSaveReviewDecision = () => {
+  const handleSaveReviewDecision = async () => {
     if (!activeSubmission) return;
     const updated: SubmissionCard = {
       ...activeSubmission,
@@ -410,16 +444,34 @@ export default function AgencyAssessmentsPage() {
       reviewerComments: reviewerNote,
       status: decisionStatus,
     };
+    if (!getDemoRole()) {
+      const response = await fetch("/api/assessments/" + updated.assessmentId + "/submissions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          submissionId: updated.id,
+          status: decisionStatus,
+          note: reviewerNote,
+          score: manualScore,
+        }),
+      }).catch(() => null);
+      if (!response?.ok) {
+        setError(
+          (await response?.json().catch(() => null))?.error?.message ?? "Review not saved. Check your connection.",
+        );
+        return;
+      }
+    }
     setSubmissions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
     setActiveSubmission(updated);
     if (getDemoRole()) {
       const ds = loadDemoState();
-      ds.assessmentSubmissions = (ds.assessmentSubmissions ?? []).map((s) =>
-        s.id === updated.id ? updated : s
-      );
+      ds.assessmentSubmissions = (ds.assessmentSubmissions ?? []).map((s) => (s.id === updated.id ? updated : s));
       saveDemoState(ds);
     }
-    setNotice(`Saved review decision (${STATUS_META[decisionStatus].label}, ${manualScore}%) for ${updated.freelancerName}.`);
+    setNotice(
+      `Saved review decision (${STATUS_META[decisionStatus].label}, ${manualScore}%) for ${updated.freelancerName}.`,
+    );
   };
 
   return (
@@ -484,7 +536,7 @@ export default function AgencyAssessmentsPage() {
                       placeholder='Example: "I need a video editor who understands Premiere Pro, storytelling, short-form content, transitions, colour grading, and social media reels."'
                     />
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="text-slate-400">Proficiency:</span>
                         {(["beginner", "intermediate", "advanced"] as const).map((lvl) => (
                           <button
@@ -545,7 +597,9 @@ export default function AgencyAssessmentsPage() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="text-xs font-semibold uppercase text-slate-400">Evaluation Objectives</label>
+                      <label className="text-xs font-semibold uppercase text-slate-400">
+                        Evaluation Objectives
+                      </label>
                       <Textarea
                         rows={2}
                         value={objectives}
@@ -555,7 +609,9 @@ export default function AgencyAssessmentsPage() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="text-xs font-semibold uppercase text-slate-400">Criteria &amp; Scoring Breakdown</label>
+                      <label className="text-xs font-semibold uppercase text-slate-400">
+                        Criteria &amp; Scoring Breakdown
+                      </label>
                       <Input
                         value={criteriaText}
                         onChange={(e) => setCriteriaText(e.target.value)}
@@ -591,7 +647,8 @@ export default function AgencyAssessmentsPage() {
                   <CardContent className="space-y-3">
                     {questions.length === 0 ? (
                       <p className="text-xs text-slate-500 py-4 text-center">
-                        Click &quot;Generate Overview &amp; Practical Test&quot; above to build profession-specific tasks.
+                        Click &quot;Generate Overview &amp; Practical Test&quot; above to build profession-specific
+                        tasks.
                       </p>
                     ) : (
                       questions.map((q, idx) => (
@@ -606,8 +663,8 @@ export default function AgencyAssessmentsPage() {
                                     prev.map((item) =>
                                       item.id === q.id
                                         ? { ...item, type: e.target.value as GeneratedQuestion["type"] }
-                                        : item
-                                    )
+                                        : item,
+                                    ),
                                   )
                                 }
                                 className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
@@ -619,7 +676,22 @@ export default function AgencyAssessmentsPage() {
                                 <option value="mcq">Multiple Choice</option>
                               </select>
                             </div>
-                            <span className="text-xs font-semibold text-slate-400">{q.points} pts</span>
+                            <label className="text-xs text-slate-500">
+                              Points{" "}
+                              <input
+                                type="number"
+                                min="1"
+                                className="w-16 border p-1"
+                                value={q.points}
+                                onChange={(e) =>
+                                  setQuestions((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, points: Number(e.target.value) } : item,
+                                    ),
+                                  )
+                                }
+                              />
+                            </label>
                           </div>
                           <Textarea
                             rows={2}
@@ -627,8 +699,8 @@ export default function AgencyAssessmentsPage() {
                             onChange={(e) =>
                               setQuestions((prev) =>
                                 prev.map((item) =>
-                                  item.id === q.id ? { ...item, prompt: e.target.value } : item
-                                )
+                                  item.id === q.id ? { ...item, prompt: e.target.value } : item,
+                                ),
                               )
                             }
                             className="text-xs"
@@ -674,9 +746,7 @@ export default function AgencyAssessmentsPage() {
 
                     {publishMode === "community" ? (
                       <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase text-slate-400">
-                          Select Community
-                        </label>
+                        <label className="text-xs font-semibold uppercase text-slate-400">Select Community</label>
                         <select
                           value={selectedCommunityId}
                           onChange={(e) => setSelectedCommunityId(e.target.value)}
@@ -711,7 +781,7 @@ export default function AgencyAssessmentsPage() {
                                   checked={checked}
                                   onChange={() =>
                                     setSelectedFreelancerIds((prev) =>
-                                      checked ? prev.filter((x) => x !== f.id) : [...prev, f.id]
+                                      checked ? prev.filter((x) => x !== f.id) : [...prev, f.id],
                                     )
                                   }
                                 />
@@ -731,8 +801,8 @@ export default function AgencyAssessmentsPage() {
                       {publishing
                         ? "Publishing..."
                         : publishMode === "community"
-                        ? "Publish to Community"
-                        : "Send Assessment Invitations"}
+                          ? "Publish to Community"
+                          : "Send Assessment Invitations"}
                     </Button>
                   </CardContent>
                 </Card>
@@ -742,75 +812,180 @@ export default function AgencyAssessmentsPage() {
 
           {activeTab === "review" && (
             <div className="grid gap-6 lg:grid-cols-12">
-              {/* Visual Score Cards */}
-              <div className="lg:col-span-7 space-y-3">
-                {submissions.length === 0 ? (
+              <Card className="lg:col-span-12 p-5 grid sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_auto] gap-4 items-end">
+                <label className="text-sm">
+                  Search candidates {target && "(one assessment)"}
+                  <Input
+                    value={candidate}
+                    onChange={(e) => setCandidate(e.target.value)}
+                    placeholder="Name, assessment or skill"
+                  />
+                </label>
+                <label className="text-sm">
+                  Status
+                  <select
+                    className="mt-1 block w-full border h-10 px-3"
+                    value={decision}
+                    onChange={(e) => setDecision(e.target.value)}
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="pending">Pending review</option>
+                    {Object.entries(STATUS_META).map(([value, m]) => (
+                      <option key={value} value={value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm">
+                  Submitted since
+                  <Input type="date" value={since} onChange={(e) => setSince(e.target.value)} />
+                </label>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDecision("all");
+                    setTarget("");
+                    setCandidate("");
+                    setSince("");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              </Card>
+              <div className="lg:col-span-12 grid grid-cols-2 xl:grid-cols-4 gap-3">
+                {["all", "submitted", "under_review", "passed"].map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setDecision(key)}
+                    aria-pressed={decision === key}
+                    className="rounded-xl border border-stone-200 p-4 flex items-center gap-3 bg-white aria-pressed:ring-2 aria-pressed:ring-violet-500"
+                  >
+                    <span className="text-xl font-semibold text-violet-600">
+                      {submissions.filter((s) => key === "all" || s.status === key).length}
+                    </span>
+                    <span className="text-sm capitalize">
+                      {key === "all" ? "All candidates" : key.replaceAll("_", " ")}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div
+                className={
+                  activeSubmission
+                    ? "lg:col-span-7 space-y-3"
+                    : "lg:col-span-12 grid sm:grid-cols-2 xl:grid-cols-3 gap-4"
+                }
+              >
+                {filtered.length === 0 && submissions.length > 0 ? (
+                  <p>No matching submissions.</p>
+                ) : submissions.length === 0 ? (
                   <EmptyState
                     title="No submissions yet"
                     description="Publish an assessment to a community or invite freelancers to review candidate work here."
                   />
                 ) : (
-                  submissions.map((s) => {
-                    const meta = STATUS_META[s.status] ?? STATUS_META.submitted;
-                    const isSelected = activeSubmission?.id === s.id;
-                    return (
-                      <Card
-                        key={s.id}
-                        className={`cursor-pointer transition-all ${
-                          isSelected ? "border-cyan-400/70 ring-1 ring-cyan-400/40" : ""
-                        }`}
-                        onClick={() => {
-                          setActiveSubmission(s);
-                          setManualScore(s.score ?? 80);
-                          setReviewerNote(s.reviewerComments ?? "");
-                          setDecisionStatus(s.status);
-                        }}
-                      >
-                        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-sm font-bold text-slate-900">{s.freelancerName}</h3>
-                              <Badge variant={meta.variant}>{meta.label}</Badge>
+                  filtered
+                    .slice()
+                    .sort(
+                      (a, b) =>
+                        Number(["passed", "not_passed"].includes(a.status)) -
+                        Number(["passed", "not_passed"].includes(b.status)),
+                    )
+                    .map((s) => {
+                      const meta = STATUS_META[s.status] ?? STATUS_META.submitted;
+                      const isSelected = activeSubmission?.id === s.id;
+                      return (
+                        <Card
+                          key={s.id}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              e.currentTarget.click();
+                            }
+                          }}
+                          className={`cursor-pointer transition-all ${
+                            isSelected ? "border-cyan-400/70 ring-1 ring-cyan-400/40" : ""
+                          }`}
+                          onClick={() => inspectSubmission(s)}
+                        >
+                          <CardContent
+                            className={
+                              activeSubmission
+                                ? "p-4 flex flex-wrap items-center justify-between gap-3"
+                                : "p-6 flex flex-col justify-between gap-6 h-full"
+                            }
+                          >
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-sm font-bold text-slate-900">{s.freelancerName}</h3>
+                                <Badge variant={meta.variant}>{meta.label}</Badge>
+                              </div>
+                              <p className="text-xs text-slate-500">{s.assessmentTitle}</p>
+                              {s.submittedAt && (
+                                <p className="text-xs text-slate-500">
+                                  {new Date(s.submittedAt).toLocaleString()}
+                                </p>
+                              )}
+                              {s.score != null && (
+                                <progress
+                                  className="w-full h-2"
+                                  aria-label="Candidate score"
+                                  max={100}
+                                  value={s.score}
+                                />
+                              )}
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {s.skillsEvaluated.map((sk) => (
+                                  <Badge key={sk} variant="blue">
+                                    {sk}
+                                  </Badge>
+                                ))}
+                              </div>
                             </div>
-                            <p className="text-xs text-slate-500">{s.assessmentTitle}</p>
-                            <div className="flex flex-wrap gap-1.5 pt-1">
-                              {s.skillsEvaluated.map((sk) => (
-                                <Badge key={sk} variant="blue">{sk}</Badge>
-                              ))}
-                            </div>
-                          </div>
-                          <div className="flex sm:flex-col items-end justify-between gap-1 shrink-0">
-                            <span className="text-xl font-bold text-emerald-500">
-                              {s.score !== undefined ? `${s.score}%` : "—"}
-                            </span>
-                            {s.timeTakenMinutes && (
-                              <span className="flex items-center gap-1 text-[11px] text-slate-400">
-                                <Clock className="h-3 w-3" /> {s.timeTakenMinutes} min
+                            <div className="flex items-center justify-between gap-3 border-t border-stone-200 pt-3">
+                              <span className="text-xl font-bold text-emerald-500">
+                                {s.score !== undefined ? `${s.score}%` : "—"}
                               </span>
-                            )}
-                            <Button size="sm" variant="outline">
-                              <Eye className="h-3.5 w-3.5" /> Inspect
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })
+                              {s.timeTakenMinutes && (
+                                <span className="flex items-center gap-1 text-[11px] text-slate-400">
+                                  <Clock className="h-3 w-3" /> {s.timeTakenMinutes} min
+                                </span>
+                              )}
+                              <Button size="sm" variant="outline">
+                                <Eye className="h-3.5 w-3.5" /> Inspect
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })
                 )}
               </div>
 
               {/* Submission Inspector & Manual Review Panel */}
-              <div className="lg:col-span-5">
+              <div className={activeSubmission ? "lg:col-span-5" : "hidden"}>
+                {activeSubmission && (
+                  <Button variant="outline" className="mb-3" onClick={() => setActiveSubmission(null)}>
+                    All candidates
+                  </Button>
+                )}
                 {!activeSubmission ? (
                   <Card>
                     <CardContent className="p-8 text-center text-xs text-slate-500">
-                      Select any candidate score card on the left to inspect their submitted work, AI feedback, and record a manual review decision.
+                      Select any candidate score card on the left to inspect their submitted work, AI feedback, and
+                      record a manual review decision.
                     </CardContent>
                   </Card>
                 ) : (
                   <Card>
                     <CardHeader>
-                      <CardTitle className="text-base">{activeSubmission.freelancerName} — Submission Review</CardTitle>
+                      <CardTitle className="text-base">
+                        {activeSubmission.freelancerName} — Submission Review
+                      </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4 text-xs">
                       <div className="rounded-xl bg-slate-900/60 p-3 space-y-1">
@@ -891,17 +1066,25 @@ export default function AgencyAssessmentsPage() {
                 />
               ) : (
                 assessments.map((a) => (
-                  <Card key={a.id}>
+                  <Card id={a.id} key={a.id}>
                     <CardContent className="p-5 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="font-semibold text-slate-900">{a.title}</h3>
                         <Badge variant="success">Published</Badge>
                       </div>
                       <p className="text-xs text-slate-500">
-                        Difficulty: {a.difficulty || "intermediate"} • Passing Score: {a.passingScore ?? a.passing_score ?? 75}%
+                        Difficulty: {a.difficulty || "intermediate"} • Passing Score:{" "}
+                        {a.passingScore ?? a.passing_score ?? 75}%
                       </p>
                       <div className="pt-2 flex justify-end">
-                        <Button size="sm" variant="outline" onClick={() => setActiveTab("review")}>
+                        <Button size="sm" variant="outline" onClick={() => {
+                            setTarget(a.id);
+                            setActiveSubmission(null);
+                            setDecision("all");
+                            setCandidate("");
+                            setSince("");
+                            setActiveTab("review");
+                          }}>
                           <Users className="h-3.5 w-3.5" /> Review Submissions
                         </Button>
                       </div>

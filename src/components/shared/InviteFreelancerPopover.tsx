@@ -36,12 +36,8 @@ export function InviteFreelancerPopover({
   const [open, setOpen] = useState(false);
   const [freelancerQuery, setFreelancerQuery] = useState("");
   const [freelancers, setFreelancers] = useState<FreelancerOption[]>([]);
-  const [selectedFreelancer, setSelectedFreelancer] = useState<FreelancerOption | null>(
-    defaultFreelancer
-  );
-  const [targetType, setTargetType] = useState<"community" | "assessment" | "project">(
-    defaultTargetType
-  );
+  const [selectedFreelancer, setSelectedFreelancer] = useState<FreelancerOption | null>(defaultFreelancer);
+  const [targetType, setTargetType] = useState<"community" | "assessment" | "project">(defaultTargetType);
   const [targetId, setTargetId] = useState(defaultTargetId);
   const [targets, setTargets] = useState<Record<string, InviteTargetOption[]>>({
     community: [],
@@ -80,56 +76,63 @@ export function InviteFreelancerPopover({
         { id: "3", name: "Rohan Verma", role: "Video Editor & Motion Designer" },
       ]);
       const nextTargets = {
-        community: [{ id: "demo-com-1", label: "Northstar Design & Frontend Guild (Demo)" }],
+        community: (ds.communities ?? []).map((c) => ({ id: c.id, label: c.name })),
         assessment: ds.assessments.map((a) => ({ id: a.id, label: a.title })),
         project: ds.projects.map((p) => ({ id: p.id, label: p.title })),
       };
       setTargets(nextTargets);
-      if (!targetId && nextTargets[targetType].length > 0) {
-        setTargetId(nextTargets[targetType][0].id);
-      }
+
       return;
     }
 
+    const controller = new AbortController();
+    setError(null);
+    setSentNotice(null);
+    setFreelancers([]);
+    setTargets({ community: [], project: [], assessment: [] });
     Promise.all([
-      fetch("/api/freelancers", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/communities", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/assessments", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/projects", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/freelancers", { credentials: "include", signal: controller.signal }).then((r) =>
+        r.ok ? r.json() : null,
+      ),
+      fetch("/api/communities", { credentials: "include", signal: controller.signal }).then((r) =>
+        r.ok ? r.json() : null,
+      ),
+      fetch("/api/assessments", { credentials: "include", signal: controller.signal }).then((r) =>
+        r.ok ? r.json() : null,
+      ),
+      fetch("/api/projects", { credentials: "include", signal: controller.signal }).then((r) =>
+        r.ok ? r.json() : null,
+      ),
     ])
       .then(([fJson, cJson, aJson, pJson]) => {
+        if (controller.signal.aborted) return;
+        if (!fJson || !cJson || !aJson || !pJson)
+          setError("Some invitation options could not load. Close and reopen to retry.");
         const fList: FreelancerOption[] = (fJson?.data ?? []).map((f: any) => ({
           id: f.user_id,
           name: f.users?.full_name || f.users?.email || "Freelancer",
           role: f.headline || "BriefSetu Freelancer",
           isReal: true,
         }));
-        setFreelancers(
-          fList.length > 0
-            ? fList
-            : [
-                { id: "1", name: "Aarav Mehta", role: "Full-Stack Product Engineer" },
-                { id: "2", name: "Priya Sharma", role: "Senior UI/UX Designer" },
-              ]
-        );
+        setFreelancers(fList);
         const nextTargets = {
           community: (cJson?.data ?? []).map((c: any) => ({ id: c.id, label: c.name })),
           assessment: (aJson?.data ?? []).map((a: any) => ({ id: a.id, label: a.title })),
           project: (pJson?.data ?? []).map((p: any) => ({ id: p.id, label: p.title })),
         };
         setTargets(nextTargets);
-        if (!targetId && nextTargets[targetType].length > 0) {
-          setTargetId(nextTargets[targetType][0].id);
-        }
       })
-      .catch(() => null);
-  }, [open, targetType, targetId]);
+      .catch(() => {
+        if (!controller.signal.aborted) setError("Cannot load invitation options. Close and reopen to retry.");
+      });
+    return () => controller.abort();
+  }, [open]);
 
   const currentOptions = targets[targetType] ?? [];
   const filteredFreelancers = freelancers.filter(
     (f) =>
       f.name.toLowerCase().includes(freelancerQuery.toLowerCase()) ||
-      f.role.toLowerCase().includes(freelancerQuery.toLowerCase())
+      f.role.toLowerCase().includes(freelancerQuery.toLowerCase()),
   );
 
   const handleSendInvite = async () => {
@@ -137,7 +140,12 @@ export function InviteFreelancerPopover({
       setError("Select a freelancer first.");
       return;
     }
-    const chosenTarget = currentOptions.find((o) => o.id === targetId) ?? currentOptions[0];
+    const chosenTarget =
+      currentOptions.find((o) => o.id === targetId) ?? (!targetId ? currentOptions[0] : undefined);
+    if (!chosenTarget) {
+      setError("Choose a destination");
+      return;
+    }
     setSending(true);
     setError(null);
     setSentNotice(null);
@@ -151,80 +159,68 @@ export function InviteFreelancerPopover({
           type: targetType === "project" ? "project_invite" : "assignment_invite",
           title: `Invited ${selectedFreelancer.name} to ${targetType}`,
           description: `${targetLabel}${message ? ` — "${message}"` : ""}`,
-          projectId: targetType === "project" ? chosenTarget?.id : undefined,
+          projectId: targetType === "project" ? chosenTarget.id : undefined,
+          communityId: targetType === "community" ? chosenTarget.id : undefined,
+          assessmentId: targetType === "assessment" ? chosenTarget.id : undefined,
           createdAt: new Date().toISOString(),
           read: false,
           requiresResponse: false,
           responseStatus: "info",
         });
         saveDemoState(ds);
+        window.dispatchEvent(new Event("inbox-change"));
         const msg = `Invited ${selectedFreelancer.name} to ${targetLabel}.`;
         setSentNotice(msg);
         onInvited?.(msg);
         return;
       }
 
-      if (targetType === "project" && chosenTarget?.id) {
-        if (selectedFreelancer.isReal) {
-          await fetch(`/api/projects/${chosenTarget.id}/assign`, {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ freelancerId: selectedFreelancer.id }),
-          });
-        }
-        await fetch(`/api/projects/${chosenTarget.id}/messages`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            content: `Invitation sent to ${selectedFreelancer.name} (${selectedFreelancer.role}) for ${targetLabel}.${message ? ` Note: ${message}` : ""}`,
-          }),
-        });
-      } else if (targetType === "community" && chosenTarget?.id) {
-        await fetch(`/api/communities/${chosenTarget.id}/messages`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            content: `Invited ${selectedFreelancer.name} to join ${targetLabel}.${message ? ` Note: ${message}` : ""}`,
-          }),
-        });
-      } else if (targetType === "assessment" && chosenTarget?.id) {
-        await fetch(`/api/messages`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            content: `Assessment invitation for "${targetLabel}" sent to ${selectedFreelancer.name}.${message ? ` Note: ${message}` : ""}`,
-          }),
-        }).catch(() => null);
-      }
-
+      const assessment = targetType === "assessment";
+      const response = await fetch(assessment ? "/api/assessments/" + chosenTarget.id : "/api/notifications", {
+        method: assessment ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: targetType,
+          target: chosenTarget.id,
+          recipient: selectedFreelancer.id,
+          freelancerId: selectedFreelancer.id,
+        }),
+      });
+      if (!response.ok)
+        throw Error("Invitation unavailable. Check destination, pending invitations and workspace migration.");
+      window.dispatchEvent(new Event("inbox-change"));
       const msg = `Invitation sent to ${selectedFreelancer.name} (${targetLabel}).`;
       setSentNotice(msg);
       onInvited?.(msg);
-    } catch {
-      setError("Failed to send invitation. Please try again.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to send invitation. Please try again.");
     } finally {
       setSending(false);
     }
   };
 
   return (
-    <div className="relative inline-block" ref={containerRef}>
-      <Button size="sm" onClick={() => setOpen((v) => !v)}>
+    <div
+      className="relative inline-block"
+      ref={containerRef}
+      onKeyDown={(e) => {
+        if (open && e.key === "Escape") {
+          setOpen(false);
+          containerRef.current?.querySelector("button")?.focus();
+        }
+      }}
+    >
+      <Button size="sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <UserPlus className="h-3.5 w-3.5" /> {buttonLabel}
       </Button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-700/60 bg-slate-900/95 p-4 text-slate-100 shadow-2xl backdrop-blur-xl">
+        <div className="ws-invite fixed inset-x-3 bottom-3 sm:absolute sm:inset-auto sm:right-0 sm:top-full z-50 mt-2 max-h-[70vh] overflow-auto sm:w-80 rounded-2xl border border-slate-700/60 bg-slate-900/95 p-4 text-slate-100 shadow-2xl backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
-              Invite Freelancer
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Invite Freelancer</p>
             <button
               type="button"
+              aria-label="Close invitation"
               onClick={() => setOpen(false)}
               className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
             >
@@ -238,6 +234,7 @@ export function InviteFreelancerPopover({
                 <div className="relative">
                   <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
                   <Input
+                    aria-label="Search freelancers"
                     value={freelancerQuery}
                     onChange={(e) => setFreelancerQuery(e.target.value)}
                     placeholder="Search freelancer..."
@@ -248,6 +245,7 @@ export function InviteFreelancerPopover({
                   {filteredFreelancers.map((f) => (
                     <button
                       key={f.id}
+                      aria-pressed={selectedFreelancer?.id === f.id}
                       type="button"
                       onClick={() => setSelectedFreelancer(f)}
                       className={`w-full rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
@@ -278,15 +276,14 @@ export function InviteFreelancerPopover({
               {(["community", "assessment", "project"] as const).map((t) => (
                 <button
                   key={t}
+                  aria-pressed={targetType === t}
                   type="button"
                   onClick={() => {
                     setTargetType(t);
                     setTargetId(targets[t]?.[0]?.id ?? "");
                   }}
                   className={`rounded-md py-1 text-[11px] font-medium capitalize transition-colors ${
-                    targetType === t
-                      ? "bg-indigo-600 text-white"
-                      : "text-slate-400 hover:text-white"
+                    targetType === t ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-white"
                   }`}
                 >
                   {t}
@@ -295,11 +292,10 @@ export function InviteFreelancerPopover({
             </div>
 
             <div>
-              <label className="text-[11px] font-semibold uppercase text-slate-400">
-                Select {targetType}
-              </label>
+              <label className="text-[11px] font-semibold uppercase text-slate-400">Select {targetType}</label>
               <select
-                value={targetId}
+                aria-label={"Select " + targetType}
+                value={targetId || currentOptions[0]?.id || ""}
                 onChange={(e) => setTargetId(e.target.value)}
                 className="mt-1 h-8 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
@@ -308,21 +304,15 @@ export function InviteFreelancerPopover({
                     {o.label}
                   </option>
                 ))}
-                {currentOptions.length === 0 && (
-                  <option value="">Default {targetType}</option>
-                )}
+                {currentOptions.length === 0 && <option value="">No {targetType} available</option>}
               </select>
             </div>
 
-            <Textarea
-              rows={2}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Optional note (e.g. scope, timeline, next steps)..."
-              className="text-xs min-h-[56px]"
-            />
-
-            {error && <p className="text-[11px] text-rose-400">{error}</p>}
+            {error && (
+              <p role="alert" className="text-[11px] text-rose-400">
+                {error}
+              </p>
+            )}
             {sentNotice && (
               <p className="flex items-center gap-1.5 text-[11px] text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> {sentNotice}
@@ -333,7 +323,7 @@ export function InviteFreelancerPopover({
               <Button size="sm" variant="outline" onClick={() => setOpen(false)}>
                 Close
               </Button>
-              <Button size="sm" onClick={handleSendInvite} disabled={sending}>
+              <Button size="sm" onClick={handleSendInvite} disabled={sending || !currentOptions.length}>
                 <Send className="h-3 w-3" /> {sending ? "Sending..." : "Send Invite"}
               </Button>
             </div>

@@ -12,15 +12,11 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { Project } from "@/types";
 
-const PROJECT_STATUSES = [
-  "all",
-  "draft",
-  "active",
-  "completed",
-] as const;
+const PROJECT_STATUSES = ["all", "attention", "draft", "active", "completed"] as const;
 
 const STATUS_LABEL: Record<string, string> = {
   all: "All Projects",
+  attention: "Needs attention",
   draft: "Draft",
   active: "Active",
   completed: "Completed",
@@ -50,8 +46,16 @@ export default function AgencyProjectsPage() {
     loadProjects();
   }, [loadProjects]);
 
+  useEffect(() => {
+    const value = new URLSearchParams(location.search).get("filter");
+    if (value && PROJECT_STATUSES.some((st) => st === value)) setFilter(value);
+  }, []);
   const filtered =
-    filter === "all" ? projects : projects.filter((p) => p.status === filter);
+    filter === "all"
+      ? projects
+      : projects.filter((p) =>
+          filter === "attention" ? Boolean(p.brief?.missingFields?.length) : p.status === filter || (filter === "active" && String(p.status) === "in_review"),
+        );
 
   return (
     <AppShell
@@ -123,8 +127,8 @@ export default function AgencyProjectsPage() {
                             p.status === "completed"
                               ? "success"
                               : p.brief?.missingFields?.length
-                              ? "warning"
-                              : "blue"
+                                ? "warning"
+                                : "blue"
                           }
                         >
                           {STATUS_LABEL[p.status] || p.status}
@@ -138,24 +142,24 @@ export default function AgencyProjectsPage() {
                       <div className="space-y-1.5 text-xs text-slate-500">
                         <div className="flex items-center gap-1.5">
                           <User className="h-3.5 w-3.5 text-slate-400" />
-                          <span>{p.tasks[0]?.assignee || "Awaiting assignment"}</span>
+                          <span>{p.freelancerName || p.tasks[0]?.assignee || "Awaiting assignment"}</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <Calendar className="h-3.5 w-3.5 text-slate-400" />
                           <span>Due {p.dueDate || "TBD"}</span>
+                          {p.updatedAt && <span>Updated {new Date(p.updatedAt).toLocaleDateString()}</span>}
                         </div>
                       </div>
 
                       <div>
                         <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
                           <span>Progress</span>
-                          <span>{pct}% ({doneTasks}/{totalTasks} tasks)</span>
+                          <span>
+                            {pct}% ({doneTasks}/{totalTasks} tasks)
+                          </span>
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
-                          <div
-                            className="h-full bg-cyan-400 transition-all"
-                            style={{ width: `${pct}%` }}
-                          />
+                          <div className="h-full bg-cyan-400 transition-all" style={{ width: `${pct}%` }} />
                         </div>
                       </div>
 

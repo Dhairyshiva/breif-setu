@@ -1,3 +1,4 @@
+import { ensureProfile } from "@/lib/auth/profile";
 import { NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { registerSchema } from "@/lib/validations/auth";
@@ -27,7 +28,8 @@ export async function POST(req: NextRequest) {
       return fail(status === 409 ? "CONFLICT" : "BAD_REQUEST", error.message, status);
     }
 
-    return ok(
+    if (data.session && data.user) await ensureProfile(supabase, data.user, parsed.role);
+    const response = ok(
       {
         user: {
           id: data.user?.id,
@@ -43,8 +45,10 @@ export async function POST(req: NextRequest) {
           : null,
         emailConfirmationRequired: !data.session,
       },
-      201
+      201,
     );
+    if (data.session) response.cookies.delete("briefsetu_demo_role");
+    return response;
   } catch (error) {
     return handleApiError(error);
   }

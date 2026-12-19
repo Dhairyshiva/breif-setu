@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const assessmentQuestionSchema = z.object({
   id: z.string().min(1),
-  type: z.enum(["mcq", "short_answer", "code"]).default("mcq"),
+  type: z.enum(["mcq", "short_answer", "code", "scenario", "file_submission", "practical"]).default("mcq"),
   prompt: z.string().min(3),
   options: z.array(z.string()).optional(),
   correctAnswer: z.string().optional(),
@@ -10,6 +10,7 @@ export const assessmentQuestionSchema = z.object({
 });
 
 export const createAssessmentSchema = z.object({
+  invitedIds: z.array(z.string().uuid()).max(200).optional(),
   communityId: z.string().uuid().nullable().optional(),
   title: z.string().min(3).max(160),
   description: z.string().max(2000).default(""),

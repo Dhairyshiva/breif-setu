@@ -24,12 +24,13 @@ async function request<T>(path: string, fallback: T, init?: RequestInit): Promis
       },
     });
     if (!res.ok) {
-      return fallback;
+      throw Error("Unable to load data. Check your account and connection.");
     }
     const json = await res.json();
     return (json?.data ?? json) as T;
-  } catch {
-    return fallback;
+  } catch (error) {
+    if (getDemoRole()) return fallback;
+    throw error;
   }
 }
 
@@ -39,7 +40,7 @@ const DEMO_FREELANCER: FreelancerProfile = {
   headline: "Senior Product Designer & Design Systems Architect",
   bio: "8+ years crafting B2B SaaS interfaces, component libraries, and AI-assisted workflows for high-growth startups.",
   location: "Bengaluru, India",
-  hourlyRate: 75,
+  hourlyRate: 1500,
   availability: "available",
   completedProjects: 24,
   avgScore: 94,
@@ -126,7 +127,8 @@ const DEMO_ASSESSMENT: Assessment = {
   questions: [
     {
       id: "q1",
-      prompt: "Which pattern best prevents prop-drilling while keeping component APIs composable in a design system?",
+      prompt:
+        "Which pattern best prevents prop-drilling while keeping component APIs composable in a design system?",
       options: [
         "Compound components with React Context",
         "Global window variables",
@@ -210,9 +212,30 @@ const DEMO_PROJECTS: Project[] = [
       missingFields: ["Target SLA response time", "Staging environment URL"],
     },
     tasks: [
-      { id: "t1", title: "Finalize design tokens & AppShell", assignee: "Aarav Mehta", dueDate: "Dec 15", completed: true, priority: "high" },
-      { id: "t2", title: "Implement AI Brief Viewer & Checklist", assignee: "Aarav Mehta", dueDate: "Dec 18", completed: false, priority: "high" },
-      { id: "t3", title: "Connect missing-info notification banner", assignee: "Northstar Lead", dueDate: "Dec 20", completed: false, priority: "medium" },
+      {
+        id: "t1",
+        title: "Finalize design tokens & AppShell",
+        assignee: "Aarav Mehta",
+        dueDate: "Dec 15",
+        completed: true,
+        priority: "high",
+      },
+      {
+        id: "t2",
+        title: "Implement AI Brief Viewer & Checklist",
+        assignee: "Aarav Mehta",
+        dueDate: "Dec 18",
+        completed: false,
+        priority: "high",
+      },
+      {
+        id: "t3",
+        title: "Connect missing-info notification banner",
+        assignee: "Northstar Lead",
+        dueDate: "Dec 20",
+        completed: false,
+        priority: "medium",
+      },
     ],
   },
 ];
@@ -249,7 +272,12 @@ const DEMO_THREADS: MessageThread[] = [
     messages: [
       { id: "m1", sender: "them", text: "Hi Aarav, welcome to the sprint!", time: "10:30 AM" },
       { id: "m2", sender: "me", text: "Thanks Elena! Checking the project workspace now.", time: "10:35 AM" },
-      { id: "m3", sender: "them", text: "The AI brief is updated—can you review the deliverables tab?", time: "10:42 AM" },
+      {
+        id: "m3",
+        sender: "them",
+        text: "The AI brief is updated—can you review the deliverables tab?",
+        time: "10:42 AM",
+      },
     ],
   },
 ];
@@ -271,13 +299,16 @@ export const api = {
         headline: fp.headline,
         bio: fp.bio,
         location: fp.location,
+        portfolio: fp.portfolioUrl
+          ? [{ id: "site", title: "Portfolio", summary: fp.portfolioUrl, tag: "Portfolio" }]
+          : [],
         hourlyRate: fp.hourlyRate,
         availability: availRev[fp.availability] ?? "available",
         skills: fp.skills.map((s) => ({ name: s, level: "Expert", verified: true })),
       };
     }
     const me = await request<any>("/api/auth/me", null);
-    if (!me || me.role !== "freelancer" || !me.profile) return DEMO_FREELANCER;
+    if (!me || me.role !== "freelancer" || !me.profile) throw Error("Profile unavailable");
     const p = me.profile;
     return {
       id: me.id,
@@ -286,11 +317,20 @@ export const api = {
       bio: p.bio || "",
       location: p.location || "",
       hourlyRate: p.hourly_rate ?? 0,
-      availability: p.availability_status ?? "available",
+      availability:
+        p.availability_status === "busy"
+          ? "limited"
+          : p.availability_status === "unavailable"
+            ? "booked"
+            : "available",
       completedProjects: p.completed_projects ?? 0,
       avgScore: p.avg_score ?? 0,
       skills: Array.isArray(p.skills)
-        ? p.skills.map((s: string) => ({ name: s, level: "Expert", verified: true }))
+        ? p.skills.map((s: string) => ({
+            name: s,
+            level: "Intermediate",
+            verified: p.verified_skills?.includes(s) ?? false,
+          }))
         : [],
       portfolio: p.portfolio_url
         ? [{ id: "port-1", title: "Portfolio Link", summary: p.portfolio_url, tag: "Portfolio" }]
@@ -298,30 +338,31 @@ export const api = {
     };
   },
   getAgencies: async (): Promise<AgencyProfile[]> => {
+    if (getDemoRole()) return DEMO_AGENCIES;
     const rows = await request<any[]>("/api/agencies", []);
-    if (!Array.isArray(rows) || rows.length === 0) return DEMO_AGENCIES;
+    if (!Array.isArray(rows) || rows.length === 0) return [];
     return rows.map((r) => ({
       id: r.user_id,
       name: r.company_name || r.users?.full_name || "Agency",
-      tagline: r.tagline || "Verified Agency",
+      tagline: r.tagline || "",
       description: r.description || "",
       location: r.location || "Remote",
       website: r.website_url || "",
-      verified: true,
-      specialties: r.industry ? [r.industry] : ["Product", "Engineering"],
-      activeProjectsCount: 1,
-      communityCount: 1,
+      verified: false,
+      specialties: r.industry ? [r.industry] : [],
+      activeProjectsCount: 0,
+      communityCount: 0,
     }));
   },
   getCommunities: async (): Promise<Community[]> => {
     const rows = await request<any[]>("/api/communities", []);
-    if (!Array.isArray(rows) || rows.length === 0) return DEMO_COMMUNITIES;
+    if (!Array.isArray(rows) || rows.length === 0) return [];
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
       agencyName: r.category || "Community",
       description: r.description || "",
-      memberCount: 1,
+      memberCount: r.memberCount ?? 0,
       openAssessments: 1,
       tags: [r.category || "general"],
       joined: false,
@@ -330,7 +371,7 @@ export const api = {
   getAssessment: async (id: string): Promise<Assessment> => {
     if (id === "asm-1") {
       const list = await request<any[]>("/api/assessments", []);
-      if (!Array.isArray(list) || list.length === 0) return DEMO_ASSESSMENT;
+      if (!Array.isArray(list) || list.length === 0) throw Error("Assessment unavailable");
       const a = list[0];
       return {
         id: a.id,
@@ -340,18 +381,19 @@ export const api = {
         durationMinutes: a.time_limit_minutes ?? 15,
         difficulty: a.difficulty ?? "Intermediate",
         skills: a.skill_tags ?? [],
-        questions: Array.isArray(a.questions) && a.questions.length > 0
-          ? a.questions.map((q: any) => ({
-              id: q.id,
-              prompt: q.prompt,
-              options: Array.isArray(q.options) && q.options.length > 0 ? q.options : ["Submit practical response"],
-              correctIndex: 0,
-            }))
-          : DEMO_ASSESSMENT.questions,
+        questions:
+          Array.isArray(a.questions) && a.questions.length > 0
+            ? a.questions.map((q: any) => ({
+                id: q.id,
+                prompt: q.prompt,
+                options: Array.isArray(q.options) && q.options.length > 0 ? q.options : [],
+                correctIndex: 0,
+              }))
+            : [],
       };
     }
     const a = await request<any>(`/api/assessments/${id}`, null);
-    if (!a) return DEMO_ASSESSMENT;
+    if (!a) throw Error("Assessment unavailable");
     return {
       id: a.id,
       title: a.title,
@@ -360,21 +402,22 @@ export const api = {
       durationMinutes: a.time_limit_minutes ?? 15,
       difficulty: a.difficulty ?? "Intermediate",
       skills: a.skill_tags ?? [],
-      questions: Array.isArray(a.questions) && a.questions.length > 0
-        ? a.questions.map((q: any) => ({
-            id: q.id,
-            prompt: q.prompt,
-            options: Array.isArray(q.options) && q.options.length > 0 ? q.options : ["Submit practical response"],
-            correctIndex: 0,
-          }))
-        : DEMO_ASSESSMENT.questions,
+      questions:
+        Array.isArray(a.questions) && a.questions.length > 0
+          ? a.questions.map((q: any) => ({
+              id: q.id,
+              prompt: q.prompt,
+              options: Array.isArray(q.options) && q.options.length > 0 ? q.options : [],
+              correctIndex: 0,
+            }))
+          : [],
     };
   },
   getAssessmentResults: async (): Promise<AssessmentResult[]> => {
     const list = await request<any[]>("/api/assessments", []);
-    if (!Array.isArray(list) || list.length === 0) return DEMO_RESULTS;
+    if (!Array.isArray(list) || list.length === 0) return [];
     const rows = await request<any[]>(`/api/assessments/${list[0].id}/results`, []);
-    if (!Array.isArray(rows) || rows.length === 0) return DEMO_RESULTS;
+    if (!Array.isArray(rows) || rows.length === 0) return [];
     return rows.map((r) => ({
       id: r.id,
       assessmentId: r.assessment_id,
@@ -425,13 +468,22 @@ export const api = {
         title: r.title,
         agencyName: r.agency_name || "Agency Project",
         status: r.status === "in_progress" ? "active" : r.status,
-        progress: r.project_briefs?.approved_by_agency ? 65 : 25,
+        updatedAt: [r.updated_at, ...(r.tasks ?? []).map((t: any) => t.updated_at)].sort().at(-1),
+        freelancerName: r.freelancer?.full_name,
+        progress:
+          r.status === "completed"
+            ? 100
+            : r.tasks?.length
+              ? Math.round((100 * r.tasks.filter((t: any) => t.status === "done").length) / r.tasks.length)
+              : 0,
         dueDate: r.deadline ? String(r.deadline).slice(0, 10) : "Not set",
         brief: {
           overview: sd?.projectDescription?.value || sd?.summary || r.project_briefs?.raw_prompt || "",
           objectives: sd?.objective?.value ? [sd.objective.value] : sd?.objectives || [],
-          deliverables: sd?.deliverables?.value || [],
-          timeline: sd?.deadline?.value || "Not set",
+          deliverables:
+            sd?.deliverables?.value ||
+            (Array.isArray(sd?.deliverables) ? sd.deliverables.map((d: any) => d.title ?? d) : []),
+          timeline: sd?.editor?.deadline || sd?.deadline?.value || sd?.timelineMilestones?.[0]?.dueDate || "",
           missingFields: sd?.missingFields || [],
         },
         tasks: [],
@@ -446,10 +498,10 @@ export const api = {
     if (id === "proj-1") {
       const list = await api.getProjects();
       if (list[0]) return api.getProject(list[0].id);
-      return DEMO_PROJECTS[0];
+      throw Error("Project unavailable");
     }
     const r = await request<any>(`/api/projects/${id}`, null);
-    if (!r) return DEMO_PROJECTS[0];
+    if (!r) throw Error("Project unavailable");
     const sd = r.project_briefs?.structured_data;
     const tasks = await request<any[]>(`/api/projects/${id}/tasks`, []);
     return {
@@ -457,13 +509,20 @@ export const api = {
       title: r.title,
       agencyName: r.agency_name || "Agency Project",
       status: r.status === "in_progress" ? "active" : r.status,
-      progress: r.project_briefs?.approved_by_agency ? 65 : 25,
+      progress:
+        r.status === "completed"
+          ? 100
+          : tasks.length
+            ? Math.round((100 * tasks.filter((t) => t.status === "done").length) / tasks.length)
+            : 0,
       dueDate: r.deadline ? String(r.deadline).slice(0, 10) : "Not set",
       brief: {
         overview: sd?.projectDescription?.value || sd?.summary || r.project_briefs?.raw_prompt || "",
         objectives: sd?.objective?.value ? [sd.objective.value] : sd?.objectives || [],
-        deliverables: sd?.deliverables?.value || [],
-        timeline: sd?.deadline?.value || "Not set",
+        deliverables:
+          sd?.deliverables?.value ||
+          (Array.isArray(sd?.deliverables) ? sd.deliverables.map((d: any) => d.title ?? d) : []),
+        timeline: sd?.editor?.deadline || sd?.deadline?.value || sd?.timelineMilestones?.[0]?.dueDate || "",
         missingFields: sd?.missingFields || [],
       },
       tasks: Array.isArray(tasks)
@@ -494,7 +553,7 @@ export const api = {
         });
       }
     }
-    return notifs.length > 0 ? notifs : DEMO_NOTIFICATIONS;
+    return notifs;
   },
   getMessageThreads: async (): Promise<MessageThread[]> => {
     if (getDemoRole()) {

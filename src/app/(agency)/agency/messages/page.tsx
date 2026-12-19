@@ -13,6 +13,7 @@ import type { MessageThread } from "@/types";
 export default function AgencyMessagesPage() {
   const [threads, setThreads] = useState<MessageThread[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
+  const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -27,7 +28,7 @@ export default function AgencyMessagesPage() {
     try {
       const data = await api.getMessageThreads();
       setThreads(data);
-      setSelectedId((prev) => (prev && data.some((t) => t.id === prev) ? prev : data[0]?.id ?? ""));
+      setSelectedId((prev) => (prev && data.some((t) => t.id === prev) ? prev : (data[0]?.id ?? "")));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load conversations.");
     } finally {
@@ -56,6 +57,9 @@ export default function AgencyMessagesPage() {
     };
   }, []);
 
+  const matches = threads.filter((t) =>
+    [t.participantName, t.lastMessage].join(" ").toLowerCase().includes(search.trim().toLowerCase()),
+  );
   const activeThread = threads.find((t) => t.id === selectedId) ?? threads[0];
 
   useEffect(() => {
@@ -90,13 +94,10 @@ export default function AgencyMessagesPage() {
                 ...t,
                 lastMessage: text,
                 timestamp: nowTime,
-                messages: [
-                  ...t.messages,
-                  { id: String(Date.now()), sender: "me", text, time: nowTime },
-                ],
+                messages: [...t.messages, { id: String(Date.now()), sender: "me", text, time: nowTime }],
               }
-            : t
-        )
+            : t,
+        ),
       );
       setDraft("");
     } catch (err) {
@@ -133,21 +134,35 @@ export default function AgencyMessagesPage() {
           description="Create a project or invite a freelancer to start messaging."
         />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="inbox-grid grid lg:grid-cols-12 rounded-2xl overflow-hidden border border-stone-200 bg-white">
           <Card className="lg:col-span-4 p-2 space-y-1 max-h-[560px] overflow-y-auto">
-            {threads.map((t) => (
+            <div className="p-2 mb-2">
+              <h2 className="font-semibold mb-3">Conversations</h2>
+              <input
+                type="search"
+                placeholder="Search conversations"
+                aria-label="Search conversations"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="border p-2 w-full text-sm"
+              />
+            </div>
+            {!matches.length && <p className="px-3 text-sm">No matching conversations.</p>}
+            {matches.map((t) => (
               <button
                 key={t.id}
+                aria-pressed={t.id === activeThread?.id}
                 type="button"
                 onClick={() => setSelectedId(t.id)}
                 className={`w-full rounded-lg p-3 text-left transition-colors cursor-pointer ${
-                  t.id === activeThread?.id
-                    ? "bg-indigo-600 text-white"
-                    : "hover:bg-slate-100 text-slate-900"
+                  t.id === activeThread?.id ? "bg-violet-100 text-violet-950" : "hover:bg-slate-100 text-slate-900"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold truncate">{t.participantName}</span>
+                  <span className="thread-avatar" aria-hidden>
+                    {t.participantName?.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="text-sm font-semibold truncate flex-1">{t.participantName}</span>
                   <span className="text-[11px] opacity-80">{t.timestamp}</span>
                 </div>
                 <p className="mt-1 text-xs opacity-85 truncate">{t.lastMessage}</p>
@@ -180,12 +195,14 @@ export default function AgencyMessagesPage() {
                     <div
                       className={`max-w-md rounded-xl px-4 py-2.5 text-sm ${
                         m.sender === "me"
-                          ? "bg-indigo-600 text-white"
+                          ? "bg-violet-100 text-violet-950"
                           : "bg-slate-100 text-slate-900 border border-slate-200"
                       }`}
                     >
                       <p className="whitespace-pre-wrap">{m.text}</p>
-                      <p className={`mt-1 text-[10px] ${m.sender === "me" ? "text-indigo-100" : "text-slate-500"}`}>
+                      <p
+                        className={`mt-1 text-[10px] ${m.sender === "me" ? "text-violet-700" : "text-slate-500"}`}
+                      >
                         {m.time}
                       </p>
                     </div>

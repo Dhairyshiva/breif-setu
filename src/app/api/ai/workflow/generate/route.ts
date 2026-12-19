@@ -24,36 +24,31 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = generateWorkflowSchema.parse(body);
 
-    const briefResult = await structureProjectBrief(
-      parsed.rawInstructions,
-      parsed.categoryHint
-    );
+    const briefResult = await structureProjectBrief(parsed.rawInstructions, parsed.categoryHint);
+    if (briefResult.aiMode !== "llm") throw Error("Brief generation unavailable. Check the AI provider.");
     const brief = briefResult.brief;
     const skills =
       Array.isArray(brief.requiredSkills.value) && brief.requiredSkills.value.length > 0
         ? brief.requiredSkills.value
-        : ["TypeScript", "Product Delivery"];
+        : [];
 
     const deliverables =
       Array.isArray(brief.deliverables.value) && brief.deliverables.value.length > 0
         ? brief.deliverables.value
-        : ["Deliver core implementation and source files"];
+        : [];
 
     const assignmentDraft = {
       title: `${parsed.title} — Primary Implementation Assignment`,
-      description:
-        brief.projectDescription.value || parsed.rawInstructions,
-      responsibilities:
-        brief.aiInsights?.assignmentSuggestions ?? [
-          "Review project brief and flag unclear details early",
-          "Execute core deliverables according to acceptance criteria",
-        ],
+      description: brief.projectDescription.value || parsed.rawInstructions,
+      responsibilities: brief.aiInsights?.assignmentSuggestions ?? [
+        "Review project brief and flag unclear details early",
+        "Execute core deliverables according to acceptance criteria",
+      ],
       requiredSkills: skills,
       deliverables,
       deadline: brief.deadline.value ?? "",
       priority: "high" as const,
-      submissionInstructions:
-        "Submit deliverable links/files and summary notes, then mark status Under Review.",
+      submissionInstructions: "Submit deliverable links/files and summary notes, then mark status Under Review.",
       evaluationCriteria:
         Array.isArray(brief.acceptanceCriteria.value) && brief.acceptanceCriteria.value.length > 0
           ? brief.acceptanceCriteria.value.join("; ")
@@ -62,7 +57,7 @@ export async function POST(req: NextRequest) {
 
     const assessmentDraft = await generateSkillAssessment({
       agencyRequirements: parsed.rawInstructions,
-      requiredSkills: skills,
+      requiredSkills: skills.length ? skills : [parsed.title],
       desiredSkillLevel: "intermediate",
       passingThreshold: 75,
       questionCount: 4,

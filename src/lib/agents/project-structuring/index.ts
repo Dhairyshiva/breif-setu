@@ -1,10 +1,7 @@
 import { generateText } from "ai";
 import { getLanguageModel } from "@/lib/ai/provider";
 import { evaluateBriefCompleteness } from "./completeness";
-import {
-  structuredBriefV2Schema,
-  type StructuredBriefV2,
-} from "./schema";
+import { structuredBriefV2Schema, type StructuredBriefV2 } from "./schema";
 
 const aiExtractionSchema = structuredBriefV2Schema.omit({
   completenessScore: true,
@@ -14,7 +11,10 @@ const aiExtractionSchema = structuredBriefV2Schema.omit({
 });
 
 function extractJsonObject(raw: string): Record<string, any> {
-  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
   if (start === -1 || end === -1) throw new Error("No JSON object found in AI response");
@@ -67,10 +67,18 @@ function normalizeLlmBriefPayload(raw: Record<string, any>) {
     aiInsights: raw.aiInsights
       ? {
           requirementAnalysis: String(raw.aiInsights.requirementAnalysis ?? ""),
-          riskIdentification: Array.isArray(raw.aiInsights.riskIdentification) ? raw.aiInsights.riskIdentification.map(String) : [],
-          freelancerSkillMatching: Array.isArray(raw.aiInsights.freelancerSkillMatching) ? raw.aiInsights.freelancerSkillMatching.map(String) : [],
-          assignmentSuggestions: Array.isArray(raw.aiInsights.assignmentSuggestions) ? raw.aiInsights.assignmentSuggestions.map(String) : [],
-          actionableRecommendations: Array.isArray(raw.aiInsights.actionableRecommendations) ? raw.aiInsights.actionableRecommendations.map(String) : [],
+          riskIdentification: Array.isArray(raw.aiInsights.riskIdentification)
+            ? raw.aiInsights.riskIdentification.map(String)
+            : [],
+          freelancerSkillMatching: Array.isArray(raw.aiInsights.freelancerSkillMatching)
+            ? raw.aiInsights.freelancerSkillMatching.map(String)
+            : [],
+          assignmentSuggestions: Array.isArray(raw.aiInsights.assignmentSuggestions)
+            ? raw.aiInsights.assignmentSuggestions.map(String)
+            : [],
+          actionableRecommendations: Array.isArray(raw.aiInsights.actionableRecommendations)
+            ? raw.aiInsights.actionableRecommendations.map(String)
+            : [],
         }
       : undefined,
   };
@@ -125,12 +133,8 @@ function deterministicExtract(rawInstructions: string): StructuredBriefV2 {
       unclearReason: null,
     },
     assetsAndResources: {
-      value: /share product photos|photos|assets|brand/i.test(text)
-        ? "Client will share product photos"
-        : null,
-      status: /share product photos|photos|assets|brand/i.test(text)
-        ? "unclear"
-        : "missing",
+      value: /share product photos|photos|assets|brand/i.test(text) ? "Client will share product photos" : null,
+      status: /share product photos|photos|assets|brand/i.test(text) ? "unclear" : "missing",
       sourceQuote: /share product photos/i.test(text) ? "We will share product photos" : null,
       unclearReason: /share product photos/i.test(text)
         ? "Exact asset count, resolution, and licensing responsibility not specified."
@@ -231,8 +235,7 @@ export async function structureProjectBrief(rawInstructions: string, categoryHin
     return {
       brief: deterministicExtract(rawInstructions),
       aiMode: "deterministic_fallback" as const,
-      notice:
-        "AI provider key not configured; used zero-hallucination deterministic extractor.",
+      notice: "AI provider key not configured; used zero-hallucination deterministic extractor.",
     };
   }
 
@@ -242,6 +245,7 @@ export async function structureProjectBrief(rawInstructions: string, categoryHin
       maxOutputTokens: 4096,
       system: [
         "You are BRIEFSETU's zero-hallucination Project Structuring & Advisory Agent.",
+        "Set projectDescription.value to the supplied instructions if a standalone description is absent.",
         "Return ONLY valid JSON matching the 15-field brief structure PLUS an 'aiInsights' object:",
         "15 fields: projectTitle, objective, projectDescription, scopeOfWork, deliverables, requiredSkills, assetsAndResources, references, deadline, budget, technicalRequirements, softwareOrTools, revisionPolicy, communicationRequirements, acceptanceCriteria.",
         "Each field must be: { value, status: 'confirmed'|'unclear'|'missing'|'not_applicable', sourceQuote: string|null, unclearReason: string|null }.",
@@ -255,7 +259,28 @@ export async function structureProjectBrief(rawInstructions: string, categoryHin
       prompt: `Category hint: ${categoryHint ?? "general"}\n\nRaw agency instructions:\n${rawInstructions}`,
     });
 
-    const object = aiExtractionSchema.parse(normalizeLlmBriefPayload(extractJsonObject(text)));
+    const payload = extractJsonObject(text);
+    const object = aiExtractionSchema.parse(normalizeLlmBriefPayload(payload.brief ?? payload.fields ?? payload));
+    if (!object.projectDescription.value?.trim()) {
+      object.projectDescription = {
+        value: rawInstructions,
+        status: "confirmed",
+        sourceQuote: rawInstructions,
+        unclearReason: null,
+      };
+    }
+    if (!object.deliverables.value?.length && !object.objective.value && !object.aiInsights?.requirementAnalysis)
+      throw Error("Incomplete extraction");
+    if (!object.deadline.sourceQuote || !rawInstructions.includes(object.deadline.sourceQuote)) {
+      object.deadline = { value: null, status: "missing", sourceQuote: null, unclearReason: null };
+    }
+    if (
+      !object.budget.sourceQuote ||
+      !rawInstructions.includes(object.budget.sourceQuote) ||
+      object.budget.value?.amount == null
+    ) {
+      object.budget = { value: null, status: "missing", sourceQuote: null, unclearReason: null };
+    }
 
     const partial: StructuredBriefV2 = {
       ...object,
@@ -281,7 +306,7 @@ export async function structureProjectBrief(rawInstructions: string, categoryHin
 
 export function refineProjectBrief(
   currentBrief: StructuredBriefV2,
-  clarificationAnswers: Array<{ questionId: string; field?: string; answer: string }>
+  clarificationAnswers: Array<{ questionId: string; field?: string; answer: string }>,
 ): StructuredBriefV2 {
   const updated: StructuredBriefV2 = structuredClone(currentBrief);
 
@@ -306,7 +331,13 @@ export function refineProjectBrief(
       updated.budget = {
         value: {
           amount,
-          currency: /eur|€|inr|₹/i.test(ans) ? (/inr|₹/i.test(ans) ? "INR" : "EUR") : "USD",
+          currency: /eur|€|inr|₹/i.test(ans)
+            ? /inr|₹/i.test(ans)
+              ? "INR"
+              : "EUR"
+            : /usd|\$/i.test(ans)
+              ? "USD"
+              : null,
           pricingModel: /hour/i.test(ans) ? "hourly" : /milestone/i.test(ans) ? "milestone" : "fixed",
         },
         status: amount !== null ? "confirmed" : "unclear",

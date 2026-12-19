@@ -1,8 +1,19 @@
 "use client";
+import { ActivityFeed } from "@/components/shared/ActivityFeed";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, Bell, CheckCircle2, CheckSquare, FolderKanban, MessageSquare, ArrowRight, RefreshCw, XCircle } from "lucide-react";
+import {
+  Award,
+  Bell,
+  CheckCircle2,
+  CheckSquare,
+  FolderKanban,
+  MessageSquare,
+  ArrowRight,
+  RefreshCw,
+  XCircle,
+} from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { MetricCard } from "@/components/shared/MetricCard";
 import { LoadingState, ErrorState, SuccessBanner } from "@/components/shared/StatusState";
@@ -74,13 +85,13 @@ export default function FreelancerDashboard() {
                 rejectionReason: decision === "reject" ? rejectReason : undefined,
                 read: true,
               }
-            : n
+            : n,
         );
         if (notif.assignmentId) {
           ds.assignments = ds.assignments.map((a) =>
             a.id === notif.assignmentId
               ? { ...a, lifecycleStatus: decision === "accept" ? "accepted" : "draft" }
-              : a
+              : a,
           );
         }
         saveDemoState(ds);
@@ -140,12 +151,30 @@ export default function FreelancerDashboard() {
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard label="Assigned Projects" value={projects.length} hint="Live sync" icon={FolderKanban} />
-            <MetricCard label="Skills Listed" value={profile?.skills.length ?? 0} hint={profile?.availability || "Update profile"} icon={Award} />
-            <MetricCard label="Pending Invitations" value={notifications.filter((n) => n.requiresResponse && n.responseStatus === "pending_response").length} hint="Action needed" icon={CheckSquare} />
-            <MetricCard label="Unread Notifications" value={notifications.filter((n) => !n.read).length} hint="Real-time feed" icon={MessageSquare} />
+            <MetricCard
+              label="Skills Listed"
+              value={profile?.skills.length ?? 0}
+              hint={profile?.availability || "Update profile"}
+              icon={Award}
+            />
+            <MetricCard
+              label="Pending Invitations"
+              value={
+                notifications.filter((n) => n.requiresResponse && n.responseStatus === "pending_response").length
+              }
+              hint="Action needed"
+              icon={CheckSquare}
+            />
+            <MetricCard
+              label="Unread Notifications"
+              value={notifications.filter((n) => !n.read).length}
+              hint="Real-time feed"
+              icon={MessageSquare}
+            />
           </div>
 
           {/* Notifications & Accept / Reject Invitations */}
+          <ActivityFeed />
           <Card id="notifications">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="flex items-center gap-2">
@@ -155,7 +184,9 @@ export default function FreelancerDashboard() {
             </CardHeader>
             <CardContent className="space-y-3">
               {notifications.length === 0 ? (
-                <p className="text-sm text-slate-500">No notifications yet. When an agency assigns you work or reviews a submission, it appears here.</p>
+                <p className="text-sm text-slate-500">
+                  No notifications yet. When an agency assigns you work or reviews a submission, it appears here.
+                </p>
               ) : (
                 notifications.map((n) => (
                   <div key={n.id} className="rounded-xl border border-slate-200 p-4 space-y-2.5">
@@ -164,7 +195,15 @@ export default function FreelancerDashboard() {
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="text-sm font-semibold text-slate-900">{n.title}</h4>
                           {n.responseStatus !== "info" && (
-                            <Badge variant={n.responseStatus === "accepted" ? "success" : n.responseStatus === "rejected" ? "default" : "warning"}>
+                            <Badge
+                              variant={
+                                n.responseStatus === "accepted"
+                                  ? "success"
+                                  : n.responseStatus === "rejected"
+                                    ? "default"
+                                    : "warning"
+                              }
+                            >
                               {n.responseStatus.replace("_", " ")}
                             </Badge>
                           )}
@@ -218,10 +257,12 @@ export default function FreelancerDashboard() {
             </CardContent>
           </Card>
 
-          <div className="grid gap-6 lg:grid-cols-3 items-stretch">
+          <div className="freelancer-projects grid gap-6 lg:grid-cols-3 items-stretch">
             <Card className="lg:col-span-2 flex flex-col">
               <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Assigned Projects &amp; Briefs</CardTitle>
+                <CardTitle id="projects" className="scroll-mt-40">
+                  Assigned Projects &amp; Briefs
+                </CardTitle>
                 <Link href="/freelancer/profile" className="text-xs font-medium text-blue-600 hover:underline">
                   Edit profile →
                 </Link>
@@ -229,18 +270,26 @@ export default function FreelancerDashboard() {
               <CardContent className="grid gap-4 sm:grid-cols-2 flex-1">
                 {projects.length === 0 ? (
                   <p className="text-sm text-slate-500 col-span-2">
-                    No assigned projects yet. Discover agencies or complete a skill assessment to receive invitations.
+                    No assigned projects yet. Discover agencies or complete a skill assessment to receive
+                    invitations.
                   </p>
                 ) : (
                   projects.map((proj) => (
-                    <div key={proj.id} className="flex flex-col justify-between rounded-lg border border-slate-200 p-4">
+                    <div
+                      key={proj.id}
+                      className="flex flex-col justify-between rounded-lg border border-slate-200 p-4"
+                    >
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <h4 className="font-semibold text-slate-900 truncate">{proj.title}</h4>
-                            <p className="text-xs text-slate-500">{proj.agencyName} • Due {proj.dueDate}</p>
+                            <p className="text-xs text-slate-500">
+                              {proj.agencyName} • Due {proj.dueDate}
+                            </p>
                           </div>
-                          <Badge variant="blue" className="shrink-0">{proj.status}</Badge>
+                          <Badge variant="blue" className="shrink-0">
+                            {proj.status}
+                          </Badge>
                         </div>
                         <p className="mt-2 text-xs text-slate-600 line-clamp-2">
                           {proj.brief.overview || "Project brief pending agency completion."}
@@ -251,10 +300,14 @@ export default function FreelancerDashboard() {
                           <Button size="sm">Workspace</Button>
                         </Link>
                         <Link href={`/freelancer/projects/${proj.id}/brief`}>
-                          <Button variant="outline" size="sm">Brief</Button>
+                          <Button variant="outline" size="sm">
+                            Brief
+                          </Button>
                         </Link>
                         <Link href={`/freelancer/projects/${proj.id}/tasks`}>
-                          <Button variant="ghost" size="sm">Assignments</Button>
+                          <Button variant="ghost" size="sm">
+                            Assignments
+                          </Button>
                         </Link>
                       </div>
                     </div>
@@ -269,11 +322,15 @@ export default function FreelancerDashboard() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="rounded-lg bg-slate-50 p-4 border border-slate-200">
-                  <Badge variant="blue" className="mb-2">Verification</Badge>
+                  <Badge variant="blue" className="mb-2">
+                    Verification
+                  </Badge>
                   <h4 className="text-sm font-semibold text-slate-900">Complete Skill Assessments</h4>
-                  <p className="mt-1 text-xs text-slate-500">Prove your capabilities with rubric-backed practical tasks.</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Prove your capabilities with rubric-backed practical tasks.
+                  </p>
                 </div>
-                <Link href="/freelancer/assessments/asm-1" className="block">
+                <Link href="/freelancer/assessments" className="block">
                   <Button className="w-full" size="sm">
                     Open Assessments <ArrowRight className="h-3.5 w-3.5" />
                   </Button>

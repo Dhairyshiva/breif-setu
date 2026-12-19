@@ -13,8 +13,11 @@ export async function GET(req: NextRequest) {
 
     let query = auth.ctx.supabase
       .from("projects")
-      .select("*, project_briefs(id, version, approved_by_agency, structured_data)")
-      .order("created_at", { ascending: false })
+      .select(
+        "*, freelancer:users!projects_freelancer_id_fkey(full_name), tasks(id,status,updated_at), project_briefs(id, version, approved_by_agency, structured_data)",
+      )
+      .eq(auth.ctx.role === "agency" ? "agency_id" : "freelancer_id", auth.ctx.userId)
+      .order("updated_at", { ascending: false })
       .limit(50);
 
     if (status) {
@@ -24,7 +27,13 @@ export async function GET(req: NextRequest) {
     const { data, error } = await query;
     if (error) return fail("BAD_REQUEST", error.message, 400);
 
-    return ok(data ?? []);
+    return ok(
+      (data ?? []).map((p) =>
+        auth.ctx.role === "freelancer" && !p.project_briefs?.approved_by_agency
+          ? { ...p, project_briefs: null }
+          : p,
+      ),
+    );
   } catch (error) {
     return handleApiError(error);
   }

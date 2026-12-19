@@ -79,9 +79,10 @@ export default function AgencyBriefEditorPage() {
   const [acceptanceText, setAcceptanceText] = useState("");
 
   // Right Panel: AI Recommendations & Clarifications
-  const [readiness, setReadiness] = useState<number>(78);
+  const [readiness, setReadiness] = useState<number>(0);
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
+  const [analysisNotes, setAnalysisNotes] = useState<string[]>([]);
   const [clarifications, setClarifications] = useState<ClarificationItem[]>([]);
 
   // Attachments
@@ -96,19 +97,47 @@ export default function AgencyBriefEditorPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    api.getProject(projectId).then((p) => {
-      setProject(p);
-      setBriefTitle(p.title);
-      setObjective(p.brief.objectives[0] ?? "");
-      setDescription(p.brief.overview ?? "");
-      setScopeOfWork(p.brief.objectives.join("\n"));
-      setDeliverablesText(p.brief.deliverables.join("\n"));
-      setDeadline(p.brief.timeline ?? p.dueDate ?? "");
-      setBudget("");
-      setAcceptanceText(p.brief.objectives.join("\n"));
-      setMissingFields(p.brief.missingFields ?? []);
-      setRawPrompt(p.brief.overview ?? "");
-    });
+    api
+      .getProject(projectId)
+      .then((p) => {
+        setProject(p);
+        setBriefTitle(p.title);
+        setObjective(p.brief.objectives[0] ?? "");
+        setDescription(p.brief.overview ?? "");
+        setScopeOfWork(p.brief.objectives.join("\n"));
+        setDeliverablesText(p.brief.deliverables.join("\n"));
+        setDeadline(p.brief.timeline ?? p.dueDate ?? "");
+        setBudget("");
+
+        setMissingFields(p.brief.missingFields ?? []);
+        setRawPrompt(p.brief.overview ?? "");
+        if (!getDemoRole())
+          fetch("/api/projects/" + projectId + "/brief", { cache: "no-store" })
+            .then(async (response) => {
+              if (!response.ok) return;
+              const data = (await response.json()).data;
+              if (data?.raw_prompt) setRawPrompt(data.raw_prompt);
+              const fields = data?.structured_data?.editor;
+              if (fields) {
+                setBriefTitle(fields.briefTitle ?? "");
+                setObjective(fields.objective ?? "");
+                setDescription(fields.description ?? "");
+                setScopeOfWork(fields.scopeOfWork ?? "");
+                setDeliverablesText(fields.deliverablesText ?? "");
+                setRequiredSkills(fields.requiredSkills ?? "");
+                setAssetsText(fields.assetsText ?? "");
+                setReferencesText(fields.referencesText ?? "");
+                setDeadline(fields.deadline ?? "");
+                setBudget(fields.budget ?? "");
+                setToolsText(fields.toolsText ?? "");
+                setRevisionPolicy(fields.revisionPolicy ?? "");
+                setCommunicationReq(fields.communicationReq ?? "");
+                setAcceptanceText(fields.acceptanceText ?? "");
+              }
+            })
+            .catch(() => setNotice("Unable to restore saved fields."));
+      })
+      .catch(() => setNotice("Could not load project."));
 
     if (projectId !== "proj-1" && !getDemoRole()) {
       fetch(`/api/projects/${projectId}/attachments`, { credentials: "include", cache: "no-store" })
@@ -119,6 +148,22 @@ export default function AgencyBriefEditorPage() {
         .catch(() => null);
     }
   }, [projectId]);
+
+  useEffect(() => {
+    const fields = [
+      briefTitle,
+      objective,
+      description,
+      scopeOfWork,
+      deliverablesText,
+      deadline,
+      budget,
+      acceptanceText,
+    ];
+    setReadiness(
+      Math.round((100 * fields.filter((v) => v.trim() && !/^(missing|not set)$/i.test(v)).length) / fields.length),
+    );
+  }, [briefTitle, objective, description, scopeOfWork, deliverablesText, deadline, budget, acceptanceText]);
 
   const buildSmartRecommendations = (text: string) => {
     const lower = text.toLowerCase();
@@ -146,7 +191,7 @@ export default function AgencyBriefEditorPage() {
         id: "rec-deadline",
         title: "Ambiguous Timeline",
         suggestion:
-          "\"Soon\" is ambiguous for delivery scheduling. Set a concrete calendar deadline and first-draft milestone.",
+          '"Soon" is ambiguous for delivery scheduling. Set a concrete calendar deadline and first-draft milestone.',
         targetField: "deadline",
         applyValue: new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10),
         status: "pending",
@@ -190,7 +235,6 @@ export default function AgencyBriefEditorPage() {
     setMissingFields(missing);
     setRecommendations(recs);
     setClarifications(qs);
-    setReadiness(Math.max(45, 95 - missing.length * 12));
   };
 
   const handleStructureWithAI = async () => {
@@ -214,50 +258,69 @@ export default function AgencyBriefEditorPage() {
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            projectId: projectId !== "proj-1" ? projectId : undefined,
             rawInstructions: fullInstructions,
           }),
         });
+        if (!res.ok) {
+          setNotice("Brief generation failed. Check the AI service configuration.");
+          return;
+        }
         if (res.ok) {
           const json = await res.json();
           const b = json?.data?.brief;
+          if (json?.data?.aiMode !== "llm") {
+            setNotice("AI unavailable. Original instructions preserved for manual editing.");
+            return;
+          }
           if (b) {
+            setMissingFields(b.missingFields ?? []);
+            setClarifications(
+              (b.clarificationQuestions ?? []).map((q: ClarificationItem) => ({
+                id: q.id,
+                question: q.question,
+                answer: "",
+              })),
+            );
+            setAnalysisNotes(b.aiInsights?.actionableRecommendations ?? []);
+            if (answeredContext) setRawPrompt(fullInstructions);
             if (b.projectTitle?.value) setBriefTitle(b.projectTitle.value);
             if (b.objective?.value) setObjective(b.objective.value);
             if (b.projectDescription?.value) setDescription(b.projectDescription.value);
             if (Array.isArray(b.deliverables?.value)) setDeliverablesText(b.deliverables.value.join("\n"));
             if (b.deadline?.value && b.deadline.value !== "Missing") setDeadline(b.deadline.value);
-            if (b.budget?.value && b.budget.value !== "Missing") setBudget(b.budget.value);
-            if (typeof b.completenessScore === "number") setReadiness(b.completenessScore);
+            if (b.budget?.value)
+              setBudget(
+                typeof b.budget.value === "string"
+                  ? b.budget.value
+                  : [
+                      b.budget.value.currency,
+                      b.budget.value.amount,
+                      b.budget.value.pricingModel === "unspecified" ? "" : b.budget.value.pricingModel,
+                    ]
+                      .filter((v) => v != null)
+                      .join(" ")
+                      .trim(),
+              );
+            if (b.scopeOfWork?.value) setScopeOfWork(b.scopeOfWork.value.join("\n"));
+            if (b.requiredSkills?.value) setRequiredSkills(b.requiredSkills.value.join(", "));
+            if (b.acceptanceCriteria?.value) setAcceptanceText(b.acceptanceCriteria.value.join("\n"));
+            if (b.softwareOrTools?.value) setToolsText(b.softwareOrTools.value.join(", "));
+            if (b.references?.value) setReferencesText(b.references.value.join("\n"));
+            if (b.assetsAndResources?.value) setAssetsText(b.assetsAndResources.value);
+            if (b.communicationRequirements?.value) setCommunicationReq(b.communicationRequirements.value);
+            if (b.revisionPolicy?.value) setRevisionPolicy(b.revisionPolicy.value);
           }
         }
       } else {
-        // Deterministic structured extraction in Demo Mode without inventing missing facts
-        if (!briefTitle || briefTitle.includes("Demo")) {
-          setBriefTitle(
-            promptInput.toLowerCase().includes("reel")
-              ? "30-Second Instagram Product Reel"
-              : promptInput.slice(0, 56)
-          );
-        }
-        if (!objective) {
-          setObjective("Deliver a high-conversion, brand-aligned creative asset matching the agency brief.");
-        }
         setDescription(fullInstructions);
-        if (!deliverablesText) {
-          setDeliverablesText(
-            promptInput.toLowerCase().includes("reel")
-              ? "30-second edited Instagram Reel\nEditable project source file"
-              : "Primary project deliverable\nSource files & documentation"
-          );
-        }
-        if (!assetsText && promptInput.toLowerCase().includes("image")) {
-          setAssetsText("Product images provided by agency");
-        }
       }
 
-      buildSmartRecommendations(fullInstructions);
-      setNotice("AI structured the brief and generated recommendations without assuming missing details.");
+      if (getDemoRole()) buildSmartRecommendations(fullInstructions);
+      setNotice(
+        getDemoRole() ? "Demo suggestions ready." : "Draft ready. Review the extracted fields before approving.",
+      );
+    } catch {
+      setNotice("Could not generate the brief. Check the connection and retry.");
     } finally {
       setRefining(false);
     }
@@ -279,7 +342,7 @@ export default function AgencyBriefEditorPage() {
           }
         }
         return { ...r, status: decision };
-      })
+      }),
     );
   };
 
@@ -288,8 +351,14 @@ export default function AgencyBriefEditorPage() {
     setSaving(true);
     setNotice(null);
     try {
-      const deliverablesArr = deliverablesText.split("\n").map((s) => s.trim()).filter(Boolean);
-      const acceptanceArr = acceptanceText.split("\n").map((s) => s.trim()).filter(Boolean);
+      const deliverablesArr = deliverablesText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const acceptanceArr = acceptanceText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
 
       if (getDemoRole()) {
         const ds = loadDemoState();
@@ -305,19 +374,15 @@ export default function AgencyBriefEditorPage() {
                 acceptanceCriteria: acceptanceArr,
                 missingFields,
               }
-            : p
+            : p,
         );
         saveDemoState(ds);
-        setNotice(
-          approve
-            ? "Brief approved and published to the assigned freelancer."
-            : "Brief draft saved."
-        );
+        setNotice(approve ? "Brief approved and published to the assigned freelancer." : "Brief draft saved.");
         return;
       }
 
       if (projectId !== "proj-1") {
-        await fetch(`/api/projects/${projectId}/brief`, {
+        const saved = await fetch(`/api/projects/${projectId}/brief`, {
           method: "PUT",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -331,8 +396,27 @@ export default function AgencyBriefEditorPage() {
                 description: d,
                 acceptanceCriteria: acceptanceArr,
               })),
-              requiredSkills: requiredSkills.split(",").map((s) => s.trim()).filter(Boolean),
-              timelineMilestones: deadline ? [{ title: "Final Delivery", dueDate: deadline }] : [],
+              requiredSkills: requiredSkills
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean),
+              editor: {
+                briefTitle,
+                objective,
+                description,
+                scopeOfWork,
+                deliverablesText,
+                requiredSkills,
+                assetsText,
+                referencesText,
+                deadline,
+                budget,
+                toolsText,
+                revisionPolicy,
+                communicationReq,
+                acceptanceText,
+              },
+              missingFields,
               risksAndAssumptions: missingFields,
               tools: toolsText,
               revisionPolicy,
@@ -344,18 +428,18 @@ export default function AgencyBriefEditorPage() {
             },
           }),
         });
+        if (!saved.ok) throw Error("Draft save failed. Check your entries and try again.");
         if (approve) {
-          await fetch(`/api/projects/${projectId}/brief/approve`, {
+          const approved = await fetch(`/api/projects/${projectId}/brief/approve`, {
             method: "POST",
             credentials: "include",
           });
+          if (!approved.ok) throw Error("Draft saved, but approval failed.");
         }
-      }
-      setNotice(
-        approve
-          ? "Brief approved and published to freelancer workspace."
-          : "Brief draft saved."
-      );
+      } else throw Error("Choose a saved project first.");
+      setNotice(approve ? "Brief approved and published to freelancer workspace." : "Brief draft saved.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Save failed");
     } finally {
       setSaving(false);
     }
@@ -411,24 +495,33 @@ export default function AgencyBriefEditorPage() {
 
   const handleMediaApproval = async (attId: string, approvalStatus: "approved" | "rejected") => {
     if (projectId !== "proj-1" && !attId.startsWith("local-") && !getDemoRole()) {
-      await fetch(`/api/projects/${projectId}/attachments`, {
+      const operation = await fetch(`/api/projects/${projectId}/attachments`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ attachmentId: attId, approvalStatus }),
-      });
+      }).catch(() => null);
+      if (!operation?.ok) {
+        setAttError("File change could not be saved.");
+        return;
+      }
     }
-    setAttachments((prev) =>
-      prev.map((a) => (a.id === attId ? { ...a, approvalStatus } : a))
-    );
+    setAttachments((prev) => prev.map((a) => (a.id === attId ? { ...a, approvalStatus } : a)));
   };
 
   const handleRemoveAttachment = async (attId: string) => {
     if (projectId !== "proj-1" && !attId.startsWith("local-") && !getDemoRole()) {
-      await fetch(`/api/projects/${projectId}/attachments?attachmentId=${encodeURIComponent(attId)}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
+      const operation = await fetch(
+        `/api/projects/${projectId}/attachments?attachmentId=${encodeURIComponent(attId)}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      ).catch(() => null);
+      if (!operation?.ok) {
+        setAttError("File change could not be saved.");
+        return;
+      }
     }
     setAttachments((prev) => prev.filter((a) => a.id !== attId));
   };
@@ -436,7 +529,7 @@ export default function AgencyBriefEditorPage() {
   if (!project) {
     return (
       <AppShell role="agency" title="AI Brief Editor">
-        <LoadingState rows={4} />
+        {notice || <LoadingState rows={4} />}
       </AppShell>
     );
   }
@@ -467,7 +560,11 @@ export default function AgencyBriefEditorPage() {
       }
     >
       <div className="space-y-4">
-        {notice && <SuccessBanner message={notice} />}
+        {notice && (
+          <p role="status" className="rounded-xl border p-4 bg-white text-sm">
+            {notice}
+          </p>
+        )}
         {attError && <ErrorState message={attError} />}
 
         <div className="grid gap-6 lg:grid-cols-12">
@@ -522,7 +619,9 @@ export default function AgencyBriefEditorPage() {
                     <p className="mt-1 whitespace-pre-wrap">{deliverablesText || "Not specified"}</p>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold uppercase text-slate-400">Tools &amp; Technical Requirements</p>
+                    <p className="text-xs font-semibold uppercase text-slate-400">
+                      Tools &amp; Technical Requirements
+                    </p>
                     <p className="mt-1 whitespace-pre-wrap">{toolsText || "Not specified"}</p>
                   </div>
                 </CardContent>
@@ -543,51 +642,115 @@ export default function AgencyBriefEditorPage() {
                   </div>
                   <div className="sm:col-span-2">
                     <label className="font-semibold uppercase text-slate-400">Description</label>
-                    <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1" />
+                    <Textarea
+                      rows={3}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      className="mt-1"
+                    />
                   </div>
                   <div className="sm:col-span-2">
                     <label className="font-semibold uppercase text-slate-400">Scope of Work</label>
-                    <Textarea rows={2} value={scopeOfWork} onChange={(e) => setScopeOfWork(e.target.value)} className="mt-1" />
+                    <Textarea
+                      rows={2}
+                      value={scopeOfWork}
+                      onChange={(e) => setScopeOfWork(e.target.value)}
+                      className="mt-1"
+                    />
                   </div>
                   <div>
                     <label className="font-semibold uppercase text-slate-400">Deliverables (one per line)</label>
-                    <Textarea rows={3} value={deliverablesText} onChange={(e) => setDeliverablesText(e.target.value)} className="mt-1" />
+                    <Textarea
+                      rows={3}
+                      value={deliverablesText}
+                      onChange={(e) => setDeliverablesText(e.target.value)}
+                      className="mt-1"
+                    />
                   </div>
                   <div>
-                    <label className="font-semibold uppercase text-slate-400">Acceptance Criteria (one per line)</label>
-                    <Textarea rows={3} value={acceptanceText} onChange={(e) => setAcceptanceText(e.target.value)} className="mt-1" />
+                    <label className="font-semibold uppercase text-slate-400">
+                      Acceptance Criteria (one per line)
+                    </label>
+                    <Textarea
+                      rows={3}
+                      value={acceptanceText}
+                      onChange={(e) => setAcceptanceText(e.target.value)}
+                      className="mt-1"
+                    />
                   </div>
                   <div>
                     <label className="font-semibold uppercase text-slate-400">Required Skills</label>
-                    <Input value={requiredSkills} onChange={(e) => setRequiredSkills(e.target.value)} placeholder="Premiere Pro, Motion, UI/UX" className="mt-1" />
+                    <Input
+                      value={requiredSkills}
+                      onChange={(e) => setRequiredSkills(e.target.value)}
+                      placeholder="Premiere Pro, Motion, UI/UX"
+                      className="mt-1"
+                    />
                   </div>
                   <div>
-                    <label className="font-semibold uppercase text-slate-400">Tools &amp; Technical Requirements</label>
-                    <Input value={toolsText} onChange={(e) => setToolsText(e.target.value)} placeholder="9:16 MP4, Figma, Next.js..." className="mt-1" />
+                    <label className="font-semibold uppercase text-slate-400">
+                      Tools &amp; Technical Requirements
+                    </label>
+                    <Input
+                      value={toolsText}
+                      onChange={(e) => setToolsText(e.target.value)}
+                      placeholder="9:16 MP4, Figma, Next.js..."
+                      className="mt-1"
+                    />
                   </div>
                   <div>
                     <label className="font-semibold uppercase text-slate-400">Deadline</label>
-                    <Input value={deadline} onChange={(e) => setDeadline(e.target.value)} placeholder="YYYY-MM-DD" className="mt-1" />
+                    <Input
+                      value={deadline}
+                      onChange={(e) => setDeadline(e.target.value)}
+                      placeholder="YYYY-MM-DD"
+                      className="mt-1"
+                    />
                   </div>
                   <div>
                     <label className="font-semibold uppercase text-slate-400">Budget</label>
-                    <Input value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. $1,200 fixed" className="mt-1" />
+                    <Input
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                      placeholder="e.g. $1,200 fixed"
+                      className="mt-1"
+                    />
                   </div>
                   <div>
                     <label className="font-semibold uppercase text-slate-400">Assets Provided</label>
-                    <Input value={assetsText} onChange={(e) => setAssetsText(e.target.value)} placeholder="Product photos, brand kit..." className="mt-1" />
+                    <Input
+                      value={assetsText}
+                      onChange={(e) => setAssetsText(e.target.value)}
+                      placeholder="Product photos, brand kit..."
+                      className="mt-1"
+                    />
                   </div>
                   <div>
                     <label className="font-semibold uppercase text-slate-400">References / Links</label>
-                    <Input value={referencesText} onChange={(e) => setReferencesText(e.target.value)} placeholder="Inspiration URLs..." className="mt-1" />
+                    <Input
+                      value={referencesText}
+                      onChange={(e) => setReferencesText(e.target.value)}
+                      placeholder="Inspiration URLs..."
+                      className="mt-1"
+                    />
                   </div>
                   <div>
                     <label className="font-semibold uppercase text-slate-400">Revision Policy</label>
-                    <Input value={revisionPolicy} onChange={(e) => setRevisionPolicy(e.target.value)} placeholder="e.g. 2 revision rounds" className="mt-1" />
+                    <Input
+                      value={revisionPolicy}
+                      onChange={(e) => setRevisionPolicy(e.target.value)}
+                      placeholder="e.g. 2 revision rounds"
+                      className="mt-1"
+                    />
                   </div>
                   <div>
                     <label className="font-semibold uppercase text-slate-400">Communication Requirements</label>
-                    <Input value={communicationReq} onChange={(e) => setCommunicationReq(e.target.value)} placeholder="Async check-ins every 48h" className="mt-1" />
+                    <Input
+                      value={communicationReq}
+                      onChange={(e) => setCommunicationReq(e.target.value)}
+                      placeholder="Async check-ins every 48h"
+                      className="mt-1"
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -623,16 +786,29 @@ export default function AgencyBriefEditorPage() {
                       const isImg = att.mimeType.startsWith("image/");
                       const isVid = att.mimeType.startsWith("video/");
                       return (
-                        <div key={att.id} className="rounded-lg border border-slate-700/40 p-2.5 text-xs space-y-2">
+                        <div
+                          key={att.id}
+                          className="rounded-lg border border-slate-700/40 p-2.5 text-xs space-y-2"
+                        >
                           {isImg && att.url && (
                             <img src={att.url} alt={att.name} className="h-28 w-full rounded object-cover" />
                           )}
                           {isVid && att.url && (
-                            <video src={att.url} controls className="h-28 w-full rounded bg-black object-contain" />
+                            <video
+                              src={att.url}
+                              controls
+                              className="h-28 w-full rounded bg-black object-contain"
+                            />
                           )}
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1 truncate font-medium">
-                              {isImg ? <ImageIcon className="h-3.5 w-3.5" /> : isVid ? <Film className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
+                              {isImg ? (
+                                <ImageIcon className="h-3.5 w-3.5" />
+                              ) : isVid ? (
+                                <Film className="h-3.5 w-3.5" />
+                              ) : (
+                                <FileText className="h-3.5 w-3.5" />
+                              )}
                               {att.name}
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
@@ -650,7 +826,11 @@ export default function AgencyBriefEditorPage() {
                               <a href={att.url} download={att.name} className="text-slate-400 hover:text-white">
                                 <Download className="h-3.5 w-3.5" />
                               </a>
-                              <button type="button" onClick={() => handleRemoveAttachment(att.id)} className="text-slate-400 hover:text-rose-400">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveAttachment(att.id)}
+                                className="text-slate-400 hover:text-rose-400"
+                              >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             </div>
@@ -686,29 +866,33 @@ export default function AgencyBriefEditorPage() {
                   </div>
                 )}
 
-                {recommendations.length === 0 ? (
+                {analysisNotes.map((note, index) => (
+                  <p key={index} className="p-3 rounded-xl bg-violet-50 text-violet-950 leading-relaxed">
+                    {note}
+                  </p>
+                ))}
+                {recommendations.length === 0 && analysisNotes.length === 0 ? (
                   <p className="text-slate-400">
-                    Click &quot;Generate Structured Brief &amp; Recommendations&quot; to detect missing details, format gaps, and scope improvements.
+                    Click &quot;Generate Structured Brief &amp; Recommendations&quot; to detect missing details,
+                    format gaps, and scope improvements.
                   </p>
                 ) : (
                   <div className="space-y-3">
                     {recommendations.map((rec) => (
-                      <div key={rec.id} className="rounded-xl border border-slate-700/50 bg-slate-900/60 p-3 space-y-2">
+                      <div
+                        key={rec.id}
+                        className="rounded-xl border border-slate-700/50 bg-slate-900/60 p-3 space-y-2"
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-white">{rec.title}</span>
                           {rec.status !== "pending" && (
-                            <Badge variant={rec.status === "accepted" ? "success" : "default"}>
-                              {rec.status}
-                            </Badge>
+                            <Badge variant={rec.status === "accepted" ? "success" : "default"}>{rec.status}</Badge>
                           )}
                         </div>
                         <p className="text-slate-300 leading-relaxed">{rec.suggestion}</p>
                         {rec.status === "pending" && (
                           <div className="flex gap-2 pt-1">
-                            <Button
-                              size="sm"
-                              onClick={() => handleRecommendationDecision(rec.id, "accepted")}
-                            >
+                            <Button size="sm" onClick={() => handleRecommendationDecision(rec.id, "accepted")}>
                               <Check className="h-3 w-3" /> Accept &amp; Apply
                             </Button>
                             <Button
@@ -737,7 +921,7 @@ export default function AgencyBriefEditorPage() {
                           value={c.answer}
                           onChange={(e) =>
                             setClarifications((prev) =>
-                              prev.map((x) => (x.id === c.id ? { ...x, answer: e.target.value } : x))
+                              prev.map((x) => (x.id === c.id ? { ...x, answer: e.target.value } : x)),
                             )
                           }
                           placeholder="Type your answer..."
@@ -745,7 +929,13 @@ export default function AgencyBriefEditorPage() {
                         />
                       </div>
                     ))}
-                    <Button size="sm" variant="outline" className="w-full" onClick={handleStructureWithAI} disabled={refining}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      onClick={handleStructureWithAI}
+                      disabled={refining}
+                    >
                       <Wand2 className="h-3.5 w-3.5" /> Regenerate Brief with Answers
                     </Button>
                   </div>

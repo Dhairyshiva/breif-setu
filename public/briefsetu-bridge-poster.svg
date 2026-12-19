@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <radialGradient id="sky"><stop stop-color="#173d67"/><stop offset="1" stop-color="#0b1325"/></radialGradient>
+    <linearGradient id="light"><stop stop-color="#38d8e6"/><stop offset="1" stop-color="#ae80ff"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1280v720H0z"/>
+  <g fill="none" stroke="url(#light)" stroke-width="4">
+    <path d="M260 440Q350 400 410 280Q650 515 880 280Q960 400 1040 440M260 440h780"/>
+    <path d="M410 280v220m470-220v220" stroke-width="9"/>
+    <path d="M460 328v112m55-75v75m60-53v53m65-45v45m65-53v53m60-75v75m60-112v112" stroke-width="2"/>
+  </g>
+  <g fill="#dceaff" font-family="Segoe UI,Arial,sans-serif" font-size="30" font-weight="600">
+    <text x="90" y="170">Client Hub</text>
+    <text x="1190" y="170" text-anchor="end">Freelancer &amp; Agency Hub</text>
+  </g>
+  <ellipse cx="170" cy="454" rx="155" ry="22" fill="#32c9ec" opacity=".35"/>
+  <ellipse cx="1110" cy="454" rx="155" ry="22" fill="#a778ff" opacity=".35"/>
+</svg>

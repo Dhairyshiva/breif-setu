@@ -1,0 +1,10 @@
+.brand-loading { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #163c40, #0b171e 65%); color: #c0d9d7; }
+.brand-loading-content { display: grid; justify-items: center; gap: 18px; width: min(320px, 76vw); }
+.brand-loading-content img { display: block; width: 100%; border-radius: 20px; box-shadow: 0 22px 70px #0005; }
+.brand-loading-track { width: 120px; height: 3px; overflow: hidden; border-radius: 5px; background: #ffffff26; }
+.brand-loading-track span { display: block; width: 45%; height: 100%; border-radius: inherit; background: #52d3c3; animation: brand-progress 1s ease-in-out infinite; }
+.brand-loading-label { font: 500 12px/1.4 "Segoe UI", sans-serif; letter-spacing: .06em; }
+.brand-loading-opening { animation: brand-reveal .2s ease both; }
+@keyframes brand-progress { from { transform: translateX(-110%); } to { transform: translateX(240%); } }
+@keyframes brand-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .brand-loading, .brand-loading-track span { animation: none; } }

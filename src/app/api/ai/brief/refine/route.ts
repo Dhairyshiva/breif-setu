@@ -12,12 +12,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = refineBriefRequestSchema.parse(body);
 
-    const refined = refineProjectBrief(
-      parsed.currentBrief,
-      parsed.clarificationAnswers
-    );
+    const refined = refineProjectBrief(parsed.currentBrief, parsed.clarificationAnswers);
 
     if (parsed.projectId) {
+      const { data: owner } = await auth.ctx.supabase
+        .from("projects")
+        .select("id")
+        .eq("id", parsed.projectId)
+        .eq("agency_id", auth.ctx.userId)
+        .maybeSingle();
+      if (!owner) return fail("FORBIDDEN", "Project unavailable", 403);
       const { data: existing } = await auth.ctx.supabase
         .from("project_briefs")
         .select("id, version")

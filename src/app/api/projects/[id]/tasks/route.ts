@@ -4,15 +4,19 @@ import { createTaskSchema } from "@/lib/validations/projects";
 import { ok, fail, handleApiError } from "@/lib/api/response";
 import { parseTaskDescription, serializeTaskDescription } from "@/lib/workflow/models";
 
-export async function GET(
-  _req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function GET(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireAuth();
     if (auth.error) return auth.error;
 
     const { id: projectId } = await context.params;
+    const { data: authorized } = await auth.ctx.supabase
+      .from("projects")
+      .select("id")
+      .eq("id", projectId)
+      .eq(auth.ctx.role === "agency" ? "agency_id" : "freelancer_id", auth.ctx.userId)
+      .maybeSingle();
+    if (!authorized) return fail("FORBIDDEN", "Project unavailable", 403);
     const { data, error } = await auth.ctx.supabase
       .from("tasks")
       .select("*")
@@ -33,15 +37,19 @@ export async function GET(
   }
 }
 
-export async function POST(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireAuth();
     if (auth.error) return auth.error;
 
     const { id: projectId } = await context.params;
+    const { data: authorized } = await auth.ctx.supabase
+      .from("projects")
+      .select("id")
+      .eq("id", projectId)
+      .eq(auth.ctx.role === "agency" ? "agency_id" : "freelancer_id", auth.ctx.userId)
+      .maybeSingle();
+    if (!authorized) return fail("FORBIDDEN", "Project unavailable", 403);
     const body = await req.json();
     const parsed = createTaskSchema.parse(body);
 
@@ -53,17 +61,18 @@ export async function POST(
       parsed.evaluationCriteria ||
       parsed.linkedAssessmentId;
 
-    const finalDescription = hasRichMeta || parsed.assigneeId
-      ? serializeTaskDescription(parsed.description, {
-          lifecycleStatus: parsed.assigneeId ? "pending_acceptance" : "published",
-          responsibilities: parsed.responsibilities,
-          requiredSkills: parsed.requiredSkills,
-          deliverables: parsed.deliverables,
-          submissionInstructions: parsed.submissionInstructions,
-          evaluationCriteria: parsed.evaluationCriteria,
-          linkedAssessmentId: parsed.linkedAssessmentId ?? null,
-        })
-      : parsed.description;
+    const finalDescription =
+      hasRichMeta || parsed.assigneeId
+        ? serializeTaskDescription(parsed.description, {
+            lifecycleStatus: parsed.assigneeId ? "pending_acceptance" : "published",
+            responsibilities: parsed.responsibilities,
+            requiredSkills: parsed.requiredSkills,
+            deliverables: parsed.deliverables,
+            submissionInstructions: parsed.submissionInstructions,
+            evaluationCriteria: parsed.evaluationCriteria,
+            linkedAssessmentId: parsed.linkedAssessmentId ?? null,
+          })
+        : parsed.description;
 
     const { data, error } = await auth.ctx.supabase
       .from("tasks")

@@ -2,7 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FileText, Film, Image as ImageIcon, Paperclip, Sparkles, Trash2, Upload } from "lucide-react";
+import {
+  CheckCircle2,
+  FileText,
+  Film,
+  Image as ImageIcon,
+  Paperclip,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ErrorState, SuccessBanner } from "@/components/shared/StatusState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,7 +63,12 @@ export default function CreateProjectPage() {
         const bundle = {
           brief: {
             projectDescription: { value: notes, status: "confirmed", sourceQuote: notes, unclearReason: null },
-            deliverables: { value: ["Core Implementation", "Documentation"], status: "confirmed", sourceQuote: notes, unclearReason: null },
+            deliverables: {
+              value: ["Core Implementation", "Documentation"],
+              status: "confirmed",
+              sourceQuote: notes,
+              unclearReason: null,
+            },
             deadline: { value: "2026-12-30", status: "confirmed", sourceQuote: null, unclearReason: null },
             missingFields: [],
             completenessScore: 85,
@@ -110,7 +124,9 @@ export default function CreateProjectPage() {
       setTestTitle(d.assessment?.title || `${title} Assessment`);
       setTestPassing(d.assessment?.passingScore ?? 75);
       setTestQuestions(d.assessment?.questions ?? []);
-      setNotice("AI generated editable Project Brief, Assignment, and Skill Test. Review and edit before publishing.");
+      setNotice(
+        "AI generated editable Project Brief, Assignment, and Skill Test. Review and edit before publishing.",
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation failed.");
     } finally {
@@ -193,11 +209,12 @@ export default function CreateProjectPage() {
       for (const item of rawFiles) {
         const fd = new FormData();
         fd.append("file", item.file);
-        await fetch(`/api/projects/${projectId}/attachments`, {
+        const upload = await fetch(`/api/projects/${projectId}/attachments`, {
           method: "POST",
           credentials: "include",
           body: fd,
-        }).catch(() => null);
+        });
+        if (!upload.ok) throw Error("Project created, but upload failed. Reopen it to retry.");
       }
 
       // 2. Save Structured Brief
@@ -232,14 +249,17 @@ export default function CreateProjectPage() {
       });
       if (!bRes.ok) throw new Error("Failed to save project brief.");
 
+      const approved = await fetch("/api/projects/" + projectId + "/brief/approve", { method: "POST" });
+      if (!approved.ok) throw Error("Project saved as draft. Brief approval failed.");
       // 3. Assign Freelancer if selected
       if (assigneeId) {
-        await fetch(`/api/projects/${projectId}/assign`, {
+        const assignment = await fetch(`/api/projects/${projectId}/assign`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ freelancerId: assigneeId }),
         });
+        if (!assignment.ok) throw Error("Project saved. Assignment failed.");
       }
 
       // 4. Create Linked Skill Assessment
@@ -252,13 +272,16 @@ export default function CreateProjectPage() {
           body: JSON.stringify({
             title: testTitle,
             description: assignCriteria || notes,
-            skillTags: draftBundle.assignment?.requiredSkills ?? ["General"],
+            skillTags: draftBundle.assignment?.requiredSkills?.length
+              ? draftBundle.assignment.requiredSkills
+              : [title.slice(0, 64)],
             difficulty: "intermediate",
             passingScore: testPassing,
             questions: testQuestions,
             isPublished: true,
           }),
         });
+        if (!aRes.ok) throw Error("Project saved. Assessment publication failed.");
         if (aRes.ok) {
           assessmentId = (await aRes.json())?.data?.id ?? null;
         }
@@ -302,7 +325,9 @@ export default function CreateProjectPage() {
         {notice && <SuccessBanner message={notice} />}
 
         <Card>
-          <CardHeader><CardTitle>Step 1: Project Kickoff Instructions</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Step 1: Project Kickoff Instructions</CardTitle>
+          </CardHeader>
           <CardContent>
             <form onSubmit={handleGenerateBundle} className="space-y-4">
               <div>
@@ -359,7 +384,11 @@ export default function CreateProjectPage() {
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           {rf.previewUrl ? (
-                            <img src={rf.previewUrl} alt={rf.file.name} className="h-8 w-8 rounded object-cover shrink-0" />
+                            <img
+                              src={rf.previewUrl}
+                              alt={rf.file.name}
+                              className="h-8 w-8 rounded object-cover shrink-0"
+                            />
                           ) : rf.file.type.startsWith("video/") ? (
                             <Film className="h-4 w-4 text-teal-600 shrink-0" />
                           ) : rf.file.type.startsWith("image/") ? (
@@ -418,7 +447,9 @@ export default function CreateProjectPage() {
 
             {/* B. Editable Assignment */}
             <Card>
-              <CardHeader><CardTitle>B. Editable Assignment</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle>B. Editable Assignment</CardTitle>
+              </CardHeader>
               <CardContent className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
@@ -460,7 +491,9 @@ export default function CreateProjectPage() {
 
             {/* C. Editable Assessment/Test */}
             <Card>
-              <CardHeader><CardTitle>C. Editable Linked Assessment / Test</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle>C. Editable Linked Assessment / Test</CardTitle>
+              </CardHeader>
               <CardContent className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
@@ -488,7 +521,7 @@ export default function CreateProjectPage() {
                         value={q.prompt}
                         onChange={(e) =>
                           setTestQuestions((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, prompt: e.target.value } : item))
+                            prev.map((item, i) => (i === idx ? { ...item, prompt: e.target.value } : item)),
                           )
                         }
                       />
